@@ -4,8 +4,9 @@
 > 訳: これはInnerslothが作ったものじゃなくて個人が作ったものなのでInnerslothは関係ないよ！また、この中にある素材の一部はInnerslothのものだよ！
 
 > [!WARNING]
-> これは配布せずファイルをアップロードする用のリポジトリです。<br>
-> SuperHostRoles Modeを独自実装します。完成次第PRを予定しています。
+> これはSuperNewRoles公式とは何の関係もありません。
+> SuperNewRoles公式のフォークです。
+>部屋を建てる際はSuperNewRolesTokyo鯖を使用しないでください。
 
 - [対応表はこちら](./.SHRSupport.md) <br>
 - [置き換え役対応表はこちら](./.RoleType-Memo.md)
