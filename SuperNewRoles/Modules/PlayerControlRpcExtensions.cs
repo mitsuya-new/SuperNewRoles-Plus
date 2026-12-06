@@ -64,12 +64,14 @@ public static class PlayerControlRpcExtensions
         switch (menuType)
         {
             case CostumeTabType.Hat1:
+                player.Data?.UpdateHat(cosmeticsId);
                 player.SetHat(cosmeticsId, colorId);
                 break;
             case CostumeTabType.Hat2:
-                CustomCosmeticsLayers.ExistsOrInitialize(player.cosmetics).hat2.SetHat(cosmeticsId, colorId);
+                CustomCosmeticsLayers.ExistsOrInitialize(player.cosmetics)?.hat2?.SetDefaultHat(cosmeticsId, colorId);
                 break;
             case CostumeTabType.Visor1:
+                player.Data?.UpdateVisor(cosmeticsId);
                 player.SetVisor(cosmeticsId, colorId);
                 break;
             case CostumeTabType.Visor2:

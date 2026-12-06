@@ -136,6 +136,8 @@ public static class SyncVersion
         SyncErrorType errorType = ValidateSyncPayload(payload);
         VersionData.IsError[payload.PlayerId] = errorType;
         LogValidationResult(player, errorType, payload);
+        if (errorType == SyncErrorType.NotMismatch)
+            SuperNewRoles.CustomCosmetics.CustomCosmeticsRpc.SyncLocalTo(player);
     }
 
     private static SyncVersionPayload ReadSyncPayload(MessageReader reader)
