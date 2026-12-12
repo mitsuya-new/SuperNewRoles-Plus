@@ -21,6 +21,7 @@ public class PenguinAbility : TargetCustomButtonBase, IButtonEffect
     private bool IsSHR => ModeManager.IsMode(ModeId.SuperHostRoles);
     private float remaining;
     private bool targetMoveable;
+    private readonly SHRPositionSyncWindow heldPositionSync = new();
     internal bool CanUseNormalKill => CanKillNormally(CanDefaultKill, targetPlayer?.IsAlive() == true);
     internal bool IsHolding => targetPlayer != null;
     internal static bool CanKillNormally(bool canDefaultKill, bool holding) => canDefaultKill || holding;
@@ -111,7 +112,7 @@ public class PenguinAbility : TargetCustomButtonBase, IButtonEffect
                 remaining -= Time.fixedDeltaTime;
                 if (remaining <= 0f) RpcKillPenguinTarget(Player, this, targetPlayer, false);
             }
-            else targetPlayer.NetTransform.SnapTo(Player.transform.position);
+            else SHRCarriedPositionSync.FollowLocally(targetPlayer, Player.transform.position);
             return;
         }
         // 死亡しても掴んでいる問題の対策
@@ -129,7 +130,7 @@ public class PenguinAbility : TargetCustomButtonBase, IButtonEffect
             || Player?.Data == null || targetPlayer?.Data == null || Player.IsDead() || targetPlayer.IsDead()
             || Player.Data.Disconnected || targetPlayer.Data.Disconnected
             || MeetingHud.Instance != null || ExileController.Instance != null) return;
-        SHRVanillaRpcRouter.Teleport(targetPlayer, Player.transform.position);
+        SHRCarriedPositionSync.Follow(Player, new[] { targetPlayer }, heldPositionSync);
     }
     public override bool CheckIsAvailable()
     {
@@ -196,6 +197,7 @@ public class PenguinAbility : TargetCustomButtonBase, IButtonEffect
     [CustomRPC]
     public void RpcStartPenguin(PlayerControl target)
     {
+        heldPositionSync.Reset();
         targetPlayer = target;
         if (!IsSHR || targetPlayer == null) return;
         remaining = EffectDuration;
@@ -216,6 +218,7 @@ public class PenguinAbility : TargetCustomButtonBase, IButtonEffect
 
     private void EndPenguin()
     {
+        heldPositionSync.Reset();
         var released = targetPlayer;
         targetPlayer = null;
         isEffectActive = false;

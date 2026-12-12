@@ -82,6 +82,7 @@ public class RocketGrabAbility : TargetCustomButtonBase
     public List<ExPlayerControl> GrabbedPlayers { get; } = new();
     private readonly Dictionary<byte, Vector2> _grabbedOriginalPositions = new();
     private readonly Dictionary<byte, bool> _grabbedMoveable = new();
+    private readonly SHRPositionSyncWindow heldPositionSync = new();
     private bool IsSHR => ModeManager.IsMode(ModeId.SuperHostRoles);
     private bool IsAuthority => IsSHR ? AmongUsClient.Instance?.AmHost == true : Player?.AmOwner == true;
     private bool CanSendSHR => AmongUsClient.Instance?.AmHost == true
@@ -164,7 +165,8 @@ public class RocketGrabAbility : TargetCustomButtonBase
 
     private void OnFixedUpdate()
     {
-        if (IsSHR && !CanSendSHR) return;
+        if (IsSHR && (AmongUsClient.Instance == null
+            || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started || AmongUsClient.Instance.IsGameOver)) return;
         if (Player == null || GrabbedPlayers.Count == 0) return;
         if (Player.IsDead() || Player.Data.Disconnected)
         {
@@ -200,7 +202,7 @@ public class RocketGrabAbility : TargetCustomButtonBase
             {
                 if (IsSHR)
                 {
-                    grabbedPlayer.MyPhysics.body.velocity = Vector2.zero;
+                    SHRCarriedPositionSync.FollowLocally(grabbedPlayer, Player.transform.position);
                     continue;
                 }
                 grabbedPlayer.NetTransform.SnapTo(Player.transform.position);
@@ -214,9 +216,7 @@ public class RocketGrabAbility : TargetCustomButtonBase
     {
         if (!IsSHR || !CanSendSHR || Player?.Data == null || Player.IsDead() || Player.Data.Disconnected
             || MeetingHud.Instance != null || ExileController.Instance != null) return;
-        foreach (var target in GrabbedPlayers.ToArray())
-            if (target?.Data != null && target.IsAlive() && !target.Data.Disconnected)
-                SHRVanillaRpcRouter.Teleport(target, Player.transform.position);
+        SHRCarriedPositionSync.Follow(Player, GrabbedPlayers, heldPositionSync);
     }
 
     // GrabbedPlayersの中にnullが混入している場合に、GrabbedPlayersと_grabbedOriginalPositionsを同期して削除する
@@ -296,6 +296,7 @@ public class RocketGrabAbility : TargetCustomButtonBase
         if (targetEx != null && !GrabbedPlayers.Contains(targetEx))
         {
             GrabbedPlayers.Add(targetEx);
+            heldPositionSync.Reset();
             _grabbedOriginalPositions[targetEx.PlayerId] = IsSHR ? (Vector2)targetEx.transform.position : targetEx.GetTruePosition();
             if (IsSHR)
             {
@@ -345,6 +346,7 @@ public class RocketGrabAbility : TargetCustomButtonBase
         if (releaseAlivePlayers)
             ReleaseGrabbedPlayersToOriginalPosition();
         GrabbedPlayers.Clear();
+        heldPositionSync.Reset();
         _grabbedOriginalPositions.Clear();
         foreach (var target in released) RestoreSHRMovement(target);
         _grabbedMoveable.Clear();
