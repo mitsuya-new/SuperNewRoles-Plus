@@ -46,7 +46,6 @@ public static class OnboardingPopup
     private const int PlayStepIndex = 2;
     private const int BugReportStepIndex = 3;
     private const int AnalyticsStepIndex = 4;
-    private const string DiscordLinkId = "discord";
 
     // 汎用カラム（FAQ の 2 列、将来 3 列 / 2×2）。最大 4 セル。
     private const float FlexColumnTopY = 0.35f;
@@ -132,8 +131,6 @@ public static class OnboardingPopup
             LinkButtonY = -1.8f,
             Links = new[]
             {
-                new LinkSpec { LabelKey = "OnboardingLinkDiscord", Url = SocialLinks.DiscordServer },
-                new LinkSpec { LabelKey = "OnboardingLinkTwitter", Url = SocialLinks.TwitterSnrOfficials },
                 new LinkSpec { LabelKey = "OnboardingLinkWiki",    Url = "https://wiki.supernewroles.com" },
             }
         },
@@ -243,7 +240,6 @@ public static class OnboardingPopup
         }
         UpdatePageTransition();
         UpdateRoleIconCarousel();
-        HandleBodyTextLinks();
         return true;
     }
 
@@ -725,41 +721,6 @@ public static class OnboardingPopup
         if (target == null) return;
         _animatedContentTransforms.Add(target);
         _animatedContentBasePositions.Add(baseLocalPosition);
-    }
-
-    // 本文内の <link="..."> タグを毎フレーム監視する。
-    // TextMeshPro の本文はボタンではないため、PassiveButton ではなく TMP のリンク判定を直接使う。
-    private static void HandleBodyTextLinks()
-    {
-        if (_bodyTmp == null || _isPageTransitioning || _isClosing) return;
-        if (!Input.GetMouseButtonUp(0)) return;
-
-        if (TryOpenDiscordLinkFromTmp(_bodyTmp)) return;
-        if (_currentStep == PlayStepIndex && _playColumnRightTmp != null && _playColumnRightTmp.gameObject.activeSelf)
-        {
-            if (TryOpenDiscordLinkFromTmp(_playColumnRightTmp)) return;
-        }
-        if (_flexColumnTmps != null)
-        {
-            foreach (var t in _flexColumnTmps)
-            {
-                if (t != null && t.gameObject.activeSelf && TryOpenDiscordLinkFromTmp(t))
-                    return;
-            }
-        }
-    }
-
-    private static bool TryOpenDiscordLinkFromTmp(TextMeshPro tmp)
-    {
-        if (tmp == null) return false;
-        int linkIndex = TMP_TextUtilities.FindIntersectingLink(tmp, Input.mousePosition, Camera.main);
-        if (linkIndex < 0) return false;
-        if (tmp.textInfo?.linkInfo == null || linkIndex >= tmp.textInfo.linkInfo.Length) return false;
-
-        var linkInfo = tmp.textInfo.linkInfo[linkIndex];
-        if (linkInfo.GetLinkID() != DiscordLinkId) return false;
-        OpenExternalLink(SocialLinks.DiscordServer);
-        return true;
     }
 
     private static void OpenExternalLink(string url)

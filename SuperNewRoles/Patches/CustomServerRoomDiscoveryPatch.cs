@@ -344,13 +344,6 @@ public static class CustomServerRoomDiscoveryPatch
             createPromptText.rectTransform.sizeDelta = new Vector2(5.8f, 0.5f);
             createPromptText.gameObject.SetActive(false);
 
-            var discord = AddButton(
-                "MatchmakingDiscord",
-                new Vector3(2.9f, -2.62f, -5),
-                () => Constants.OpenURL(SocialLinks.DiscordServer),
-                2.4f,
-                useDiscordTemplate: true);
-            discord.GetComponentInChildren<TextMeshPro>().text = ModTranslation.GetString("RoomDiscoveryDiscord");
         }
         catch (Exception e)
         {
@@ -428,12 +421,9 @@ public static class CustomServerRoomDiscoveryPatch
         Action action,
         float width = 2.4f,
         float height = 0.44f,
-        bool useDiscordTemplate = false,
         float? scaleOverride = null)
     {
-        Transform template = useDiscordTemplate
-            ? AssetManager.GetAsset<GameObject>("BugReport_Top").transform.Find("Buttons/Button_Discord")
-            : AssetManager.GetAsset<GameObject>("AnalyticsBG").transform.Find("AnalyticsButton");
+        Transform template = AssetManager.GetAsset<GameObject>("AnalyticsBG").transform.Find("AnalyticsButton");
         var clone = UnityEngine.Object.Instantiate(template.gameObject, panel.transform);
         clone.name = name;
         clone.transform.localPosition = position;
