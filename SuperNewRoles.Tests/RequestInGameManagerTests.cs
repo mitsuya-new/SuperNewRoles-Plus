@@ -1,24 +1,67 @@
-using FluentAssertions;
+using System.Collections.Generic;
 using SuperNewRoles.RequestInGame;
-using UnityEngine.Networking;
 using Xunit;
 
 namespace SuperNewRoles.Tests;
 
 public class RequestInGameManagerTests
 {
-    [Theory]
-    [InlineData(UnityWebRequest.Result.ConnectionError, 0, true, false)]
-    [InlineData(UnityWebRequest.Result.DataProcessingError, 0, true, false)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 500, true, false)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 503, true, false)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 401, true, true)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 403, true, true)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 401, false, false)]
-    [InlineData(UnityWebRequest.Result.ProtocolError, 403, false, false)]
-    [InlineData(UnityWebRequest.Result.Success, 200, true, false)]
-    public void ShouldRecreateTokenAfterValidationFailure_Recreates_Only_When_Auth_Is_Rejected_And_Creation_Is_Allowed(UnityWebRequest.Result result, long responseCode, bool createIfMissing, bool expected)
+    [Fact]
+    public void DisabledFormsDoNotCreateTokensOrReportNotifications()
     {
-        RequestInGameManager.ShouldRecreateTokenAfterValidationFailure(result, responseCode, createIfMissing).Should().Be(expected);
+        Assert.False(RequestInGameManager.Available);
+        int tokenCallbacks = 0;
+        Assert.False(RequestInGameManager.GetOrCreateToken(token =>
+        {
+            tokenCallbacks++;
+            Assert.Null(token);
+        }, createIfMissing: true).MoveNext());
+        Assert.Equal(1, tokenCallbacks);
+        int notifications = 0;
+        Assert.False(RequestInGameManager.hasNotifications(unread =>
+        {
+            notifications++;
+            Assert.False(unread);
+        }).MoveNext());
+        Assert.Equal(1, notifications);
+    }
+
+    [Fact]
+    public void DisabledMailboxCompletesWithEmptyResults()
+    {
+        int callbacks = 0;
+        Assert.False(RequestInGameManager.GetThreads(threads =>
+        {
+            callbacks++;
+            Assert.Empty(threads);
+        }).MoveNext());
+        Assert.False(RequestInGameManager.GetMessages(null, messages =>
+        {
+            callbacks++;
+            Assert.Empty(messages);
+        }).MoveNext());
+        Assert.Equal(2, callbacks);
+    }
+
+    [Fact]
+    public void DirectSendCallsRejectRequestsWithoutModifyingOrUploadingData()
+    {
+        var data = new Dictionary<string, string> { ["local"] = "keep" };
+        int rejected = 0;
+        bool progress = false;
+        Assert.False(RequestInGameManager.SendReport("body", "title", "Bug", data, success =>
+        {
+            rejected++;
+            Assert.False(success);
+        }, _ => progress = true).MoveNext());
+        Assert.False(RequestInGameManager.SendMessage(null, null, success =>
+        {
+            rejected++;
+            Assert.False(success);
+        }).MoveNext());
+        Assert.Equal(2, rejected);
+        Assert.False(progress);
+        Assert.Single(data);
+        Assert.Equal("keep", data["local"]);
     }
 }

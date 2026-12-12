@@ -11,6 +11,7 @@ public class MessageListUI
 {
     public static void ShowMessageListUI(Transform parent)
     {
+        if (!RequestInGameManager.Available) return;
         GameObject messageListUI = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("Scroller"), parent);
         messageListUI.transform.localPosition = new(0f, 0f, -10f);
         bool active = true;

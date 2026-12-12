@@ -12,6 +12,7 @@ public class MessagesUI
 {
     public static GameObject ShowMessagesUI(Transform parent, RequestInGameManager.Thread thread)
     {
+        if (!RequestInGameManager.Available) return null;
         GameObject chatUI = AssetManager.Instantiate("ChatUI", parent);
         chatUI.transform.localPosition = new Vector3(0f, -0.23f, -2f);
         chatUI.transform.localScale = Vector3.one * 0.9f;
@@ -48,7 +49,6 @@ public class MessagesUI
             }, 0f, "SafetyNoticeUI");
             AmongUsClient.Instance.StartCoroutine(PlayerSafetyApiClient.AckNotices(_ =>
             {
-                CreateButtons.ModManagerLateUpdatePatch.ForceNotificationCheck = true;
             }).WrapToIl2Cpp());
             return chatUI;
         }

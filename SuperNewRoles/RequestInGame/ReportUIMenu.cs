@@ -17,6 +17,7 @@ public class ReportUIMenu
 {
     public static void ShowReportUIMenu(GameObject parent, RequestInGameType requestInGameType)
     {
+        if (!RequestInGameManager.Available) return;
         string prefabName = requestInGameType == RequestInGameType.Bug ? "ReportBugUI" : "ReportUI";
         GameObject reportUIMenu = GameObject.Instantiate(AssetManager.GetAsset<GameObject>(prefabName), parent.transform.parent);
         reportUIMenu.transform.localPosition = new(0f, 0f, -10f);
@@ -95,10 +96,6 @@ public class ReportUIMenu
         PassiveButton agreementButton = agreement.AddComponent<PassiveButton>();
         agreementButton.Colliders = new Collider2D[] { agreementButton.GetComponent<Collider2D>() };
         agreementButton.OnClick = new();
-        agreementButton.OnClick.AddListener((UnityAction)(() =>
-        {
-            Constants.OpenURL(SNRURLs.ReportInGameAgreement);
-        }));
         agreementButton.OnMouseOver = new();
         agreementButton.OnMouseOver.AddListener((UnityAction)(() =>
         {

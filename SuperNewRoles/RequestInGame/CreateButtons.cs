@@ -1,9 +1,7 @@
-using BepInEx.Unity.IL2CPP.Utils.Collections;
 using HarmonyLib;
 using SuperNewRoles.Modules;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 
 namespace SuperNewRoles.RequestInGame;
 
@@ -13,49 +11,36 @@ public class CreateButtons
     public static GameObject notificationBadge;
     public static void GenerateButtons(Transform parent, Vector3 position, AspectPosition.EdgeAlignments alignment)
     {
-        ModManagerLateUpdatePatch.ForceNotificationCheck = true;
         GameObject bugReportButton = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("bugReport"), parent);
         bugReportButton.transform.localPosition = position;
         bugReportButton.transform.localScale = Vector3.one * 0.15f;
-        PassiveButton passiveButton = bugReportButton.AddComponent<PassiveButton>();
-        passiveButton.Colliders = new Collider2D[] { bugReportButton.GetComponent<CircleCollider2D>() };
-        passiveButton.OnClick = new();
-        passiveButton.OnClick.AddListener((UnityAction)(() =>
+        foreach (var collider in bugReportButton.GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
+        foreach (var passiveButton in bugReportButton.GetComponentsInChildren<PassiveButton>(true))
         {
-            SelectButtonsMenu.GenerateButtonsMenu();
-        }));
-        passiveButton.OnMouseOut = new();
-        passiveButton.OnMouseOver = new();
+            passiveButton.OnClick = new();
+            passiveButton.OnMouseOver = new();
+            passiveButton.OnMouseOut = new();
+            passiveButton.enabled = false;
+        }
+        var disabledMark = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("bugReportText"), bugReportButton.transform).GetComponent<TextMeshPro>();
+        disabledMark.gameObject.name = "DisabledMark";
+        disabledMark.gameObject.layer = bugReportButton.layer;
+        disabledMark.transform.localPosition = new(0f, 0f, -1f);
+        disabledMark.transform.localScale = Vector3.one;
+        disabledMark.rectTransform.sizeDelta = new(4f, 4f);
+        disabledMark.text = "×";
+        disabledMark.color = Color.red;
+        disabledMark.fontSize = 24f;
+        disabledMark.enableAutoSizing = false;
+        disabledMark.alignment = TextAlignmentOptions.Center;
+        disabledMark.fontStyle = FontStyles.Bold;
         AspectPosition aspectPosition = bugReportButton.AddComponent<AspectPosition>();
         aspectPosition.Alignment = alignment;
         aspectPosition.DistanceFromEdge = position;
         aspectPosition.OnEnable();
         button = aspectPosition;
         notificationBadge = bugReportButton.transform.Find("badge").gameObject;
-    }
-
-    [HarmonyPatch(typeof(ModManager), nameof(ModManager.LateUpdate))]
-    public class ModManagerLateUpdatePatch
-    {
-        private const float UpdateInterval = 10f;
-        private static float updateTimer = 0f;
-        public static bool ForceNotificationCheck = false;
-        public static void Postfix(ModManager __instance)
-        {
-            if (updateTimer >= UpdateInterval || ForceNotificationCheck)
-            {
-                if (notificationBadge != null)
-                {
-                    __instance.StartCoroutine(RequestInGameManager.hasNotifications(hasNotifications =>
-                    {
-                        notificationBadge.SetActive(hasNotifications);
-                    }).WrapToIl2Cpp());
-                }
-                updateTimer = 0f;
-                ForceNotificationCheck = false;
-            }
-            updateTimer += Time.deltaTime;
-        }
+        notificationBadge.SetActive(false);
     }
 
     [HarmonyPatch(typeof(MainMenuManager), nameof(MainMenuManager.Start))]

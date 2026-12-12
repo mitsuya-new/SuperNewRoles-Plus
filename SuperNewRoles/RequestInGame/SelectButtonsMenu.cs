@@ -16,6 +16,7 @@ public class SelectButtonsMenu
     public static SelectButtonsMenuCloseAnimation closeAnimator;
     public static void GenerateButtonsMenu()
     {
+        if (!RequestInGameManager.Available) return;
         Transform parent = DestroyableSingleton<HudManager>.InstanceExists ? DestroyableSingleton<HudManager>.Instance.transform : null;
         GameObject background = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("BugReportUI_bg"), parent);
         background.transform.localPosition = new(0f, 0f, -100f);
@@ -59,7 +60,6 @@ public class SelectButtonsMenu
         closeAnimator.onClose = () =>
         {
             SetScreenMaskActive(true);
-            CreateButtons.ModManagerLateUpdatePatch.ForceNotificationCheck = true;
         };
         openAnimator.Open();
 
@@ -82,6 +82,7 @@ public class SelectButtonsMenu
 
     public static void ShowMainMenuUI(GameObject background)
     {
+        if (!RequestInGameManager.Available) return;
         GameObject top = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("BugReport_Top"), background.transform);
         top.transform.localPosition = new(0f, -0.7f, -10f);
         top.transform.localScale = Vector3.one * 1f;
