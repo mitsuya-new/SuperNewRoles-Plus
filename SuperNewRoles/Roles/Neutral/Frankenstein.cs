@@ -118,6 +118,7 @@ public sealed class FrankensteinAbility : AbilityBase
         Player.AddAbility(_impostorVisionAbility, new AbilityParentAbility(this));
 
         SubscribeWithAbility(TryKillEvent.Instance, OnTryKill);
+        SubscribeWithAbility(PreCalledMeetingEvent.Instance, OnPreCalledMeeting);
         SubscribeWithAbility(MeetingStartEvent.Instance, OnMeetingStart);
         SubscribeWithAbility(DieEvent.Instance, OnDie);
     }
@@ -160,6 +161,12 @@ public sealed class FrankensteinAbility : AbilityBase
     internal static bool ShouldDecrementKillOnMonsterEnd(bool hasTarget, bool targetIsDead)
     {
         return hasTarget && targetIsDead;
+    }
+
+    private void OnPreCalledMeeting(CalledMeetingEventData data)
+    {
+        if (IsMonster)
+            RestoreMonsterBody(_bodyOriginalPosition);
     }
 
     private void OnMeetingStart(MeetingStartEventData data)
@@ -271,7 +278,7 @@ public sealed class FrankensteinAbility : AbilityBase
 
         NetworkedPlayerInfo info = GameData.Instance?.GetPlayerById(bodyPlayerId);
         if (info != null)
-            ability.Player.Player.setOutfit(info.DefaultOutfit);
+            ability.Player.Player.setOutfit(info);
 
         SetDeadBodyActive(body, active: false);
     }
@@ -291,19 +298,8 @@ public sealed class FrankensteinAbility : AbilityBase
         if (ability == null) return;
         if (!ability.IsMonster) return;
 
-        DeadBody body = ability._monsterBody;
-        if (body == null)
-        {
-            body = Object.FindObjectsOfType<DeadBody>().FirstOrDefault(x => x != null && x.ParentId == ability._monsterBodyPlayerId);
-        }
-
-        if (body != null)
-        {
-            SetDeadBodyActive(body, active: true);
-            body.transform.position = new Vector3(dropPosition.x, dropPosition.y, dropPosition.y / 1000f);
-        }
-
-        ability.Player.Player.setOutfit(ability.Player.Data.DefaultOutfit);
+        ability.RestoreMonsterBody(dropPosition);
+        ability.Player.Player.setOutfit(ability.Player.Data);
 
         if (decrementKill)
             ability.RemainingKillsToWin = Mathf.Max(0, ability.RemainingKillsToWin - 1);
@@ -325,6 +321,17 @@ public sealed class FrankensteinAbility : AbilityBase
         }
 
         ability._createButton?.ResetTimer();
+    }
+
+    private void RestoreMonsterBody(Vector2 position)
+    {
+        DeadBody body = _monsterBody;
+        if (body == null)
+            body = Object.FindObjectsOfType<DeadBody>().FirstOrDefault(x => x != null && x.ParentId == _monsterBodyPlayerId);
+        if (body == null) return;
+
+        body.transform.position = new Vector3(position.x, position.y, position.y / 1000f);
+        SetDeadBodyActive(body, active: true);
     }
 }
 
