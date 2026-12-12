@@ -41,8 +41,11 @@ public static class CommonCustom
     {
         public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] byte bodyColor)
         {
+            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return false;
+
             if (GeneralSettingOptions.DisableModColor && CustomColors.DefaultPickAbleColors < PlayerControl.AllPlayerControls.Count) return true;
-            uint pickAble = GeneralSettingOptions.DisableModColor ? CustomColors.DefaultPickAbleColors : CustomColors.PickAbleColors;
+            uint pickAble = GeneralSettingOptions.DisableModColor || SuperNewRoles.Mode.ModeManager.IsMode(Modules.ModeId.SuperHostRoles)
+                ? CustomColors.DefaultPickAbleColors : CustomColors.PickAbleColors;
             // Fix incorrect color assignment
             uint color = bodyColor;
             if (IsTaken(__instance, color) || color >= pickAble)
@@ -73,13 +76,15 @@ public static class CommonCustom
     {
         public static void Postfix(GameStartManager __instance)
         {
+            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
             if (!GeneralSettingOptions.DisableModColor) return;
             if (CustomColors.DefaultPickAbleColors < PlayerControl.AllPlayerControls.Count) return;
             foreach (PlayerControl player in PlayerControl.AllPlayerControls)
             {
-                if (!player) continue;
-                if (player.Data.DefaultOutfit.ColorId < CustomColors.DefaultPickAbleColors) continue;
-                player.CheckColor((byte)player.Data.DefaultOutfit.ColorId);
+                if (!player || player.Data?.DefaultOutfit == null) continue;
+                int colorId = player.Data.DefaultOutfit.ColorId;
+                if (colorId < CustomColors.DefaultPickAbleColors) continue;
+                player.CheckColor((byte)colorId);
             }
         }
     }

@@ -86,8 +86,22 @@ public partial class SuperNewRolesPlugin : BasePlugin
 
         return Task.Run(() =>
         {
-            IL2CPP.il2cpp_thread_attach(IL2CPP.il2cpp_domain_get());
-            action();
+            if (IL2CPP.il2cpp_thread_current() != IntPtr.Zero)
+            {
+                action();
+                return;
+            }
+
+            IntPtr thread = IL2CPP.il2cpp_thread_attach(IL2CPP.il2cpp_domain_get());
+            try
+            {
+                action();
+            }
+            finally
+            {
+                if (thread != IntPtr.Zero)
+                    IL2CPP.il2cpp_thread_detach(thread);
+            }
         });
     }
 
@@ -156,6 +170,7 @@ public partial class SuperNewRolesPlugin : BasePlugin
         SuperTrophyManager.Load();
         CustomCosmeticsSaver.Load();
         CustomColors.Load();
+        CustomColorAppearance.PrepareCustomization();
         ApiServerManager.Initialize();
         RequestInGameManager.Load();
         PlayerIdentityStore.TryLoad();

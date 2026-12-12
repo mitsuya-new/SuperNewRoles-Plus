@@ -1,6 +1,7 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AmongUs.Data;
 using SuperNewRoles.CustomCosmetics.CosmeticsPlayer;
+using SuperNewRoles.CustomOptions.Categories;
 using SuperNewRoles.Modules;
 using TMPro;
 using UnityEngine;
@@ -11,168 +12,99 @@ namespace SuperNewRoles.CustomCosmetics.UI;
 public class CustomCosmeticsColorMenu : CustomCosmeticsMenuBase<CustomCosmeticsColorMenu>
 {
     public override CustomCosmeticsMenuType MenuType => CustomCosmeticsMenuType.color;
-
     private GameObject colorMenu;
-    private List<GameObject> allUnAvailableButtons;
-    private List<PassiveButton> allButtons;
+    private readonly List<(PassiveButton Button, GameObject Unavailable, int Color, bool Vanilla)> buttons = new();
 
     public override void Initialize()
     {
-        // カラーメニューの初期化処理
         var customizationMenu = PlayerCustomizationMenu.Instance;
-
-        // CosmeticMenuList の複製と配置設定
         colorMenu = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("CosmeticMenuList"), customizationMenu.transform);
         colorMenu.transform.localPosition = new Vector3(0.33f, -0.22f, -15f);
         colorMenu.transform.localScale = Vector3.one * 0.28f;
-
-        Scroller scroller = colorMenu.GetComponentInChildren<Scroller>();
-
-        // Innerコンテナの取得とカテゴリ名の設定
         Transform inner = colorMenu.transform.Find("LeftArea/Scroller/Inner");
-        inner.Find("CategoryText").GetComponent<TextMeshPro>().text = FastDestroyableSingleton<TranslationController>.Instance.GetString(StringNames.Colors);
+        var heading = inner.Find("CategoryText").GetComponent<TextMeshPro>();
+        heading.text = ModTranslation.GetString("CustomColor.VanillaHeading");
+        heading.fontSize *= 0.8f;
+        int vanillaCount = (int)CustomColors.DefaultPickAbleColors;
+        int vanillaRows = (vanillaCount + 9) / 10;
+        var modHeading = GameObject.Instantiate(heading, inner);
+        modHeading.text = ModTranslation.GetString("CustomColor.AppearanceHeading");
+        modHeading.transform.localPosition = heading.transform.localPosition + Vector3.down * (vanillaRows * 1.8f + 1.2f);
+        buttons.Clear();
+        for (int color = 0; color < vanillaCount; color++) AddButton(color, true, 3.1f);
+        for (int color = 0; color < Palette.PlayerColors.Length; color++) AddButton(color, false, 3.1f - vanillaRows * 1.8f - 1.2f);
+        var scroller = colorMenu.GetComponentInChildren<Scroller>();
+        int totalRows = vanillaRows + (Palette.PlayerColors.Length + 9) / 10;
+        scroller.ContentYBounds.max = Mathf.Max(0, (totalRows - 6) * 1.8f + 1.2f);
+        scroller.DragScrollSpeed = 1.4f;
+        UpdateShowingColor(CustomColorAppearance.SelectedDisplayColor);
+        Update();
 
-        const int colorsPerRow = 10;
-        int selectedColorId = PlayerControl.LocalPlayer != null ? PlayerControl.LocalPlayer.CurrentOutfit.ColorId : DataManager.Player.Customization.Color;
-        List<PassiveButton> buttons = new();
-
-        PlayerCustomizationMenu.Instance.SetItemName(Palette.GetColorName(selectedColorId));
-
-        // ローカル関数：ボタンの位置を計算する
-        Vector3 CalculateButtonPosition(int index)
+        void AddButton(int index, bool vanilla, float startY)
         {
-            float x = -16.6f + (index % colorsPerRow) * 1.732f;
-            float y = 3.1f - (index / colorsPerRow) * 1.8f;
-            return new Vector3(x, y, -15f);
-        }
-
-        // ローカル関数：ボタンのSelected表示を切り替える
-        void SetButtonSelected(GameObject btn, bool isSelected)
-        {
-            var selectedObj = btn.transform.Find("Selected")?.gameObject;
-            if (selectedObj != null)
-            {
-                selectedObj.SetActive(isSelected);
-            }
-        }
-
-        allUnAvailableButtons = new();
-        allButtons = new();
-
-        // 各カラーに対してボタンを作成し、イベントリスナーを登録
-        for (int i = 0; i < Palette.PlayerColors.Length; i++)
-        {
-            int index = i;
             GameObject button = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("CosmeticColor"), inner);
-            button.transform.localPosition = CalculateButtonPosition(index);
+            button.transform.localPosition = new Vector3(-16.6f + index % 10 * 1.732f, startY - index / 10 * 1.8f, -15f);
             button.transform.localScale = Vector3.one * 0.6f;
             button.GetComponent<SpriteRenderer>().color = ModHelpers.TryGetIndex<Color32>(Palette.PlayerColors, index);
             button.transform.Find("Shadow").GetComponent<SpriteRenderer>().color = ModHelpers.TryGetIndex<Color32>(Palette.ShadowColors, index);
-            allUnAvailableButtons.Add(button.transform.Find("UnAvailable").gameObject);
-
-            // PassiveButton を追加して、イベント設定を行う
-            PassiveButton passiveButton = button.AddComponent<PassiveButton>();
-            passiveButton.Colliders = new Collider2D[] { button.GetComponent<BoxCollider2D>() };
-            allButtons.Add(passiveButton);
-
-            // OnClick イベント
-            passiveButton.OnClick = new();
-            passiveButton.OnClick.AddListener((UnityAction)(() =>
+            var passive = button.AddComponent<PassiveButton>();
+            passive.Colliders = new Collider2D[] { button.GetComponent<BoxCollider2D>() };
+            passive.OnClick = new();
+            passive.OnClick.AddListener((UnityAction)(() =>
             {
-                DataManager.Player.Customization.Color = (byte)index;
-                if (PlayerControl.LocalPlayer != null)
-                    PlayerControl.LocalPlayer.CmdCheckColor((byte)index);
-
-                // 前回選択されたボタンの Selected 表示を解除
-                PassiveButton previousButton = buttons.TryGetIndex(selectedColorId);
-                if (previousButton != null)
-                    SetButtonSelected(previousButton.gameObject, false);
-
-                selectedColorId = index;
-                UpdateShowingColor(index);
-                SetButtonSelected(button, true);
+                if (vanilla) CustomColorAppearance.SelectVanilla(index);
+                else CustomColorAppearance.Select(index);
+                UpdateShowingColor(CustomColorAppearance.SelectedDisplayColor);
+                Update();
             }));
-
-            // OnMouseOver イベント：ホバー時に Selected 表示とプレビュー更新を行う
-            passiveButton.OnMouseOver = new();
-            passiveButton.OnMouseOver.AddListener((UnityAction)(() =>
-            {
-                SetButtonSelected(button, true);
-                UpdateShowingColor(index);
-            }));
-
-            // OnMouseOut イベント：ホバー解除時、選択状態でない場合は Selected 表示を解除
-            passiveButton.OnMouseOut = new();
-            passiveButton.OnMouseOut.AddListener((UnityAction)(() =>
-            {
-                if (selectedColorId != index)
-                    SetButtonSelected(button, false);
-                UpdateShowingColor(selectedColorId);
-            }));
-
-            // 初期状態で選択中のボタンの場合は表示をONにする
-            if (index == selectedColorId)
-                SetButtonSelected(button, true);
-
-            ControllerManager.Instance.AddSelectableUiElement(passiveButton);
-
-            buttons.Add(passiveButton);
+            passive.OnMouseOver = new();
+            passive.OnMouseOver.AddListener((UnityAction)(() => UpdateShowingColor(index, vanilla)));
+            passive.OnMouseOut = new();
+            passive.OnMouseOut.AddListener((UnityAction)(() => UpdateShowingColor(CustomColorAppearance.SelectedDisplayColor)));
+            buttons.Add((passive, button.transform.Find("UnAvailable").gameObject, index, vanilla));
+            ControllerManager.Instance.AddSelectableUiElement(passive);
         }
-
-        var selectedColorButton = buttons.TryGetIndex(selectedColorId);
-        if (selectedColorButton != null)
-        {
-            ControllerManager.Instance.SetCurrentSelected(selectedColorButton);
-            selectedColorButton.ReceiveMouseOver();
-        }
-
-        if (Palette.PlayerColors.Length <= 60)
-            scroller.ContentYBounds.max = 0;
-        else
-            scroller.ContentYBounds.max = (((Palette.PlayerColors.Length - 60) / colorsPerRow) + 1) * 1.4f;
-        scroller.DragScrollSpeed = 1.4f;
     }
 
-    private void UpdateShowingColor(int index)
+    private void UpdateShowingColor(int index, bool vanilla = false)
     {
         var menu = PlayerCustomizationMenu.Instance;
-        string colorName = Palette.GetColorName(index);
-        menu.SetItemName(colorName);
-        menu.PreviewArea.SetBodyColor(index);
-        menu.PreviewArea.SetPetColor(index);
-        menu.PreviewArea.SetSkin(DataManager.Player.Customization.Skin, index);
-        CustomCosmeticsLayer layer = CustomCosmeticsLayers.ExistsOrInitialize(menu.PreviewArea.cosmetics);
-        layer.hat1.SetMaterialColor(index);
-        layer.hat2.SetMaterialColor(index);
-        layer.visor1.SetMaterialColor(index);
-        layer.visor2.SetMaterialColor(index);
+        bool previous = CustomColorAppearance.PreviewVanilla;
+        CustomColorAppearance.PreviewVanilla = vanilla;
+        try
+        {
+            menu.SetItemName(Palette.GetColorName(index));
+            menu.PreviewArea.SetBodyColor(index);
+            menu.PreviewArea.SetPetColor(index);
+            menu.PreviewArea.SetSkin(DataManager.Player.Customization.Skin, index);
+            var layer = CustomCosmeticsLayers.ExistsOrInitialize(menu.PreviewArea.cosmetics);
+            layer?.hat1?.SetMaterialColor(index);
+            layer?.hat2?.SetMaterialColor(index);
+            layer?.visor1?.SetMaterialColor(index);
+            layer?.visor2?.SetMaterialColor(index);
+        }
+        finally { CustomColorAppearance.PreviewVanilla = previous; }
     }
 
     public override void Update()
     {
-        // 更新処理が必要な場合はここに実装
-        if (PlayerControl.LocalPlayer == null) return;
-        List<int> usedColors = new();
+        int selectedVanilla = PlayerControl.LocalPlayer?.Data?.DefaultOutfit?.ColorId ?? CustomColorAppearance.VanillaColor;
+        var used = new HashSet<int>();
         foreach (var player in PlayerControl.AllPlayerControls)
+            if (player?.Data != null && player != PlayerControl.LocalPlayer && !player.Data.Disconnected)
+                used.Add(player.Data.DefaultOutfit.ColorId);
+        foreach (var entry in buttons)
         {
-            if (player == null || player == PlayerControl.LocalPlayer) continue;
-            usedColors.Add(player.CurrentOutfit.ColorId);
-        }
-        for (int i = 0; i < allUnAvailableButtons.Count; i++)
-        {
-            allUnAvailableButtons[i].SetActive(usedColors.Contains(i));
-        }
-        for (int i = 0; i < allButtons.Count; i++)
-        {
-            allButtons[i].enabled = !usedColors.Contains(i);
+            bool blocked = entry.Color < CustomColors.DefaultPickAbleColors ? used.Contains(entry.Color) : GeneralSettingOptions.DisableModColor;
+            entry.Unavailable.SetActive(blocked);
+            entry.Button.enabled = !blocked;
+            entry.Button.transform.Find("Selected")?.gameObject.SetActive(entry.Color == (entry.Vanilla ? selectedVanilla : CustomColorAppearance.SelectedDisplayColor));
         }
     }
 
     public override void Hide()
     {
-        if (colorMenu != null)
-        {
-            GameObject.Destroy(colorMenu);
-        }
+        if (colorMenu != null) GameObject.Destroy(colorMenu);
+        buttons.Clear();
     }
 }
