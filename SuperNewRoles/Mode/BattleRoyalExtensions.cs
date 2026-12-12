@@ -23,6 +23,7 @@ public static class BattleRoyalPlayerExtensions
         newName = SHRMeetingNameBrightness.Record(targetPlayer, seePlayer, newName);
         if (SHRMeetingChat.UsesPlainNames && SHRPlayerOptions.IsVanillaGuest(seePlayer))
             newName = SHRMeetingChat.ChatName(targetPlayer, seePlayer);
+        newName = SHRRoleNameDisplay.FormatForViewer(seePlayer, newName);
 
         if (seePlayer.PlayerId == PlayerControl.LocalPlayer.PlayerId)
         {

@@ -31,8 +31,8 @@ public static class SHRMeetingChat
         => SHRMeetingNameBrightness.Apply(subject, viewer, SHRCamouflagerController.OriginalName(subject));
 
     internal static string RestoreName(PlayerControl viewer)
-        => UsesPlainNames ? ChatName(viewer, viewer)
-            : SHRMeetingNameBrightness.Apply(viewer, viewer, SHRRoleNameDisplay.GetSelfDisplayName(viewer));
+        => SHRRoleNameDisplay.FormatForViewer(viewer, UsesPlainNames ? ChatName(viewer, viewer)
+            : SHRMeetingNameBrightness.Apply(viewer, viewer, SHRRoleNameDisplay.GetSelfDisplayName(viewer)));
 
     internal static bool HideSpeaker(bool viewerDead, bool speakerDead, bool isSelf)
         => !viewerDead && !speakerDead && !isSelf;
@@ -68,6 +68,7 @@ public static class SHRMeetingChat
     {
         name = SHRMeetingNameBrightness.Record(subject, viewer, name);
         if (UsesPlainNames) name = ChatName(subject, viewer);
+        name = SHRRoleNameDisplay.FormatForViewer(viewer, name);
         WriteName(writer, subject, name);
     }
 
@@ -258,6 +259,7 @@ public static class SHRMeetingChat
         chiefName = chiefName != null ? SHRMeetingNameBrightness.Apply(subject, viewer, chiefName)
             : SHRRoleNameDisplay.IsInMeeting ? SHRMeetingNameBrightness.GetName(subject, viewer) : null;
         if (UsesPlainNames) chiefName = ChatName(subject, viewer);
+        chiefName = SHRRoleNameDisplay.FormatForViewer(viewer, chiefName);
         SHRPets.AppendPetState(writer, subject, viewer);
         if (chiefName != null)
         {

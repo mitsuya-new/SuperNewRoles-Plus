@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using InnerNet;
 using SuperNewRoles.Modules;
@@ -28,6 +30,18 @@ public static class SHRRoleNameDisplay
             : $"<size=75%>{role}</size>\n{name}";
 
     internal static void Refresh() => nextUpdate = 0f;
+
+    internal static string FormatGhostChatName(string name, bool ghost, bool meeting)
+    {
+        if (!ghost || meeting || string.IsNullOrEmpty(name)) return name;
+        string singleLine = Regex.Replace(name, @"\r\n?|\n|<br\s*/?>", " ", RegexOptions.IgnoreCase);
+        return "<nobr>" + singleLine.Replace("<nobr>", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("</nobr>", "", StringComparison.OrdinalIgnoreCase) + "</nobr>";
+    }
+
+    internal static string FormatForViewer(PlayerControl viewer, string name)
+        => FormatGhostChatName(name, ModeManager.IsMode(ModeId.SuperHostRoles)
+            && IsUnmodded(viewer) && viewer.Data.IsDead, IsInMeeting);
 
     private static bool IsUnmodded(PlayerControl player)
         => SHRPlayerOptions.IsVanillaGuest(player);
@@ -121,6 +135,7 @@ public static class SHRRoleNameDisplay
             display += SHRVultureReportNotice.Text(player.PlayerId);
             if (IsUnmodded(player) && !string.IsNullOrEmpty(SHRTeleporterNotice.Text))
                 display += "\n" + SHRTeleporterNotice.Text;
+            display = FormatForViewer(player, display);
             if (Sent.TryGetValue(player.PlayerId, out var previous)
                 && previous.Player == player && previous.Display == display) continue;
             if (display == original && !Sent.ContainsKey(player.PlayerId)) continue;
