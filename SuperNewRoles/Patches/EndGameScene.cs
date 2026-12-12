@@ -664,7 +664,6 @@ public static class OnGameEndPatch
 
         // ModeManagerのゲーム終了処理を呼び出す
         SuperNewRoles.Mode.ModeManager.OnGameEnd();
-        Analytics.SendAnalytics();
     }
 
     private static void CollectPlayerRoleData(GameOverReason gameOverReason)

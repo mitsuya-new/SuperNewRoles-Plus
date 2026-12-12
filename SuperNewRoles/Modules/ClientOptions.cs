@@ -74,10 +74,6 @@ public static class ClientOptions
                     () => ConfigRoles.AutoCopyGameCode.Value,
                     value => ConfigRoles.AutoCopyGameCode.Value = value),
                 ClientOptionEntry.Toggle(
-                    () => "ClientOptions.IsSendAnalytics",
-                    () => ConfigRoles.IsSendAnalytics.Value,
-                    value => ConfigRoles.IsSendAnalytics.Value = value),
-                ClientOptionEntry.Toggle(
                     () => "ClientOptions.IsVersionErrorView",
                     () => ConfigRoles.IsVersionErrorView.Value,
                     value => ConfigRoles.IsVersionErrorView.Value = value),

@@ -22,9 +22,6 @@ public enum OnboardingColumnLayout
     Grid2x2 = 4,
 }
 
-// バグ報告ページのスクショ用スプライト名: OnboardingBugReportStep1 / Step2 / Step3（AssetBundleType.Sprite）。
-// 推奨テクスチャ: 横 480px × 縦 320px（3:2）程度を 1 枚あたり用意する。Pixels Per Unit = 200 を想定。
-// 表示サイズは BugReportImageDisplayScale で最終調整できる。
 public static class OnboardingPopup
 {
     // 既存のアナリティクス許可ポップアップ prefab を、オンボーディング用の器として再利用する。
@@ -45,7 +42,6 @@ public static class OnboardingPopup
     private const int RoleCarouselStepIndex = 1;
     private const int PlayStepIndex = 2;
     private const int BugReportStepIndex = 3;
-    private const int AnalyticsStepIndex = 4;
 
     // 汎用カラム（FAQ の 2 列、将来 3 列 / 2×2）。最大 4 セル。
     private const float FlexColumnTopY = 0.35f;
@@ -57,19 +53,13 @@ public static class OnboardingPopup
 
     // 「人の集め方」2カラム用の固定座標（_popup ローカル）。
     // タイトルが y≒2.4 付近、Back/Next ボタンが y=-3.2 にあるため、その間 (約 -2.6〜+1.7) に収まるようにする。
-    private const float PlayColumnOffsetX = 3.6f;
     private const float PlayColumnTopY = 0.4f;
     private const float PlayColumnWidth = 6.5f;
     private const float PlayColumnHeight = 4.4f;
     private const float PlayFootY = -2.15f;
 
     // バグ報告ページ。スクショ枠 → キャプション（縦並び）。
-    private const float BugReportImageLocalY = 1.65f;
-    private const float BugReportImageSpacingX = 4.7f;
-    private const float BugReportImageDisplayScale = 0.41f;
-    private const float BugReportImageWidth = 4.0f;
-    private const float BugReportImageHeight = 2.4f;
-    private const float BugReportCaptionLocalY = -0.45f;
+    private const float BugReportCaptionLocalY = 0.5f;
     private const float BugReportFooterLocalY = -2f;
 
     // Among Us のメニュー UI は z が小さいほど手前に描画されるため、_popup より負方向へ出す。
@@ -112,18 +102,6 @@ public static class OnboardingPopup
         new Step { TitleKey = "OnboardingBugReportTitle", BodyKey = null, BodyFontScale = 0.7f, BodyYOffset = 0f },
         new Step
         {
-            TitleKey = "OnboardingAnalyticsTitle",
-            BodyKey  = "OnboardingAnalyticsBody",
-            BodyFontScale = 0.78f,
-            BodyYOffset = 0.25f,
-            LinkButtonY = -2.55f,
-            Links = new[]
-            {
-                new LinkSpec { LabelKey = "OnboardingLinkAnalyticsDetail", Url = "https://supernewroles.com/analytics" },
-            }
-        },
-        new Step
-        {
             TitleKey = "OnboardingLinksTitle",
             BodyKey  = "OnboardingLinksBody",
             BodyFontScale = 0.75f,
@@ -132,20 +110,6 @@ public static class OnboardingPopup
             Links = new[]
             {
                 new LinkSpec { LabelKey = "OnboardingLinkWiki",    Url = "https://wiki.supernewroles.com" },
-            }
-        },
-        new Step
-        {
-            TitleKey = "OnboardingFaqTitle",
-            BodyKey = null,
-            BodyFontScale = 0.58f,
-            BodyYOffset = 0f,
-            ColumnLayout = OnboardingColumnLayout.Columns2,
-            BodyColumnKeys = new[] { "OnboardingFaqBodyCol1", "OnboardingFaqBodyCol2" },
-            LinkButtonY = -2.55f,
-            Links = new[]
-            {
-                new LinkSpec { LabelKey = "OnboardingLinkFaq", Url = "https://supernewroles.com/q-a" },
             }
         },
         new Step { TitleKey = "OnboardingEnjoyTitle", BodyKey = "OnboardingEnjoyBody", BodyFontScale = 1.35f, CenterBody = true },
@@ -171,12 +135,9 @@ public static class OnboardingPopup
 
     // 「人の集め方」2カラム・バグ報告スクショ用（prefab の Text を複製した TMP）。
     private static TextMeshPro _playColumnLeftTmp;
-    private static TextMeshPro _playColumnRightTmp;
     private static TextMeshPro _playFootTmp;
     private static TextMeshPro _bugReportFooterTmp;
-    private static TextMeshPro[] _bugReportCaptionTmps = Array.Empty<TextMeshPro>();
-    private static GameObject[] _bugReportImageObjects = Array.Empty<GameObject>();
-    private static SpriteRenderer[] _bugReportImageRenderers = Array.Empty<SpriteRenderer>();
+    private static TextMeshPro _bugReportCaptionTmp;
     private static TextMeshPro[] _flexColumnTmps = Array.Empty<TextMeshPro>();
 
     // AnalyticsButton は実ボタンとして使わず、Next/Back/Link ボタンのテンプレートとしてだけ使う。
@@ -209,7 +170,6 @@ public static class OnboardingPopup
     private static float _closeStartTime;
     private static float _roleIconCarouselStartTime;
     private static int _roleIconCarouselPage = -1;
-    private static bool _hasAcceptedAnalytics;
     private static bool _forceShowRequested;
 
     // 他のポップアップと競合しない時だけオンボーディングを表示する。
@@ -314,13 +274,11 @@ public static class OnboardingPopup
         _nextButtonUnlockTime = 0f;
         _isPageTransitioning = false;
         _isClosing = false;
-        _hasAcceptedAnalytics = ConfigRoles.IsSendAnalyticsPopupViewd.Value;
         Render();
         SetContentPose(0f, 1f);
     }
 
     // 右上のバツは「案内を閉じる」だけにする。
-    // 解析に未同意なら、閉じた直後に Analytics.cs 側の従来ポップアップが単体で表示される。
     private static void AttachCloseButton()
     {
         var closeButton = _popup.transform.Find("CloseButton");
@@ -420,6 +378,8 @@ public static class OnboardingPopup
         {
             _bodyTmp.gameObject.SetActive(true);
             _bodyTmp.text = ModTranslation.GetString(step.BodyKey);
+            if (step.BodyKey == "OnboardingEnjoyBody")
+                _bodyTmp.text = _bodyTmp.text.Replace("<color=#ffa500>Super</color><color=#ff0000>New</color><color=#00ff00>Roles</color>", UIConfig.ColorModName);
             _bodyTmp.fontSize = _bodyBaseFontSize * step.BodyFontScale;
             _bodyTmp.alignment = step.CenterBody ? TextAlignmentOptions.Center : _bodyBaseAlignment;
             bodyBasePosition = _bodyBaseLocalPosition + new Vector3(0f, step.BodyYOffset, 0f);
@@ -442,16 +402,16 @@ public static class OnboardingPopup
         RegisterAnimatedContent(_stepIndicatorTmp.transform, _stepIndicatorBaseLocalPosition);
 
         if (_currentStep == PlayStepIndex)
-            ApplyPlayTwoColumnLayout();
+            ApplyPlaySingleColumnLayout();
         else if (_currentStep == BugReportStepIndex)
-            ApplyBugReportScreenshotLayout();
+            ApplyBugReportTextLayout();
         else if (step.ColumnLayout != OnboardingColumnLayout.None)
             ApplyFlexibleColumnLayout(step);
 
         bool isFirst = _currentStep == WelcomeStepIndex;
         bool isLast = _currentStep == Steps.Length - 1;
         _backButton.SetActive(!isFirst);
-        _nextLabel.text = ModTranslation.GetString(isLast ? "OnboardingStart" : _currentStep == AnalyticsStepIndex && !_hasAcceptedAnalytics ? "OnboardingAgreeNext" : "OnboardingNext");
+        _nextLabel.text = ModTranslation.GetString(isLast ? "OnboardingStart" : "OnboardingNext");
 
         // ページごとにリンク数が違うため、リンクボタンは Render() のたびに作り直す。
         foreach (var lb in _linkButtons)
@@ -507,27 +467,9 @@ public static class OnboardingPopup
     private static void CreateOnboardingExtraTexts()
     {
         _playColumnLeftTmp = CreateBodyTextSibling("OnboardingPlayColumnLeft");
-        _playColumnRightTmp = CreateBodyTextSibling("OnboardingPlayColumnRight");
         _playFootTmp = CreateBodyTextSibling("OnboardingPlayFoot");
         _bugReportFooterTmp = CreateBodyTextSibling("OnboardingBugReportFooter");
-        _bugReportCaptionTmps = new TextMeshPro[3];
-        for (int i = 0; i < 3; i++)
-            _bugReportCaptionTmps[i] = CreateBodyTextSibling($"OnboardingBugCaption{i + 1}");
-
-        _bugReportImageObjects = new GameObject[3];
-        _bugReportImageRenderers = new SpriteRenderer[3];
-        float imgZ = GetPopupForegroundZ(0.04f);
-        for (int i = 0; i < 3; i++)
-        {
-            var go = new GameObject($"OnboardingBugReportImage{i + 1}");
-            go.transform.SetParent(_popup.transform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, imgZ);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.enabled = false;
-            _bugReportImageObjects[i] = go;
-            _bugReportImageRenderers[i] = sr;
-            go.SetActive(false);
-        }
+        _bugReportCaptionTmp = CreateBodyTextSibling("OnboardingBugCaption1");
 
         _flexColumnTmps = new TextMeshPro[4];
         for (int i = 0; i < 4; i++)
@@ -537,19 +479,9 @@ public static class OnboardingPopup
     private static void HideOnboardingExtraLayouts()
     {
         if (_playColumnLeftTmp != null) _playColumnLeftTmp.gameObject.SetActive(false);
-        if (_playColumnRightTmp != null) _playColumnRightTmp.gameObject.SetActive(false);
         if (_playFootTmp != null) _playFootTmp.gameObject.SetActive(false);
         if (_bugReportFooterTmp != null) _bugReportFooterTmp.gameObject.SetActive(false);
-        if (_bugReportCaptionTmps != null)
-        {
-            foreach (var c in _bugReportCaptionTmps)
-                if (c != null) c.gameObject.SetActive(false);
-        }
-        if (_bugReportImageObjects != null)
-        {
-            foreach (var go in _bugReportImageObjects)
-                if (go != null) go.SetActive(false);
-        }
+        if (_bugReportCaptionTmp != null) _bugReportCaptionTmp.gameObject.SetActive(false);
         if (_flexColumnTmps != null)
         {
             foreach (var t in _flexColumnTmps)
@@ -557,24 +489,18 @@ public static class OnboardingPopup
         }
     }
 
-    // 3ページ目「人の集め方」: 左右2カラムだけで構成。本文 (_bodyTmp) と Foot は使わない。
-    private static void ApplyPlayTwoColumnLayout()
+    private static void ApplyPlaySingleColumnLayout()
     {
-        if (_playColumnLeftTmp == null || _playColumnRightTmp == null || _playFootTmp == null) return;
+        if (_playColumnLeftTmp == null || _playFootTmp == null) return;
 
         _playColumnLeftTmp.text = ModTranslation.GetString("OnboardingPlayBodyLeft");
-        _playColumnRightTmp.text = ModTranslation.GetString("OnboardingPlayBodyRight");
         _playFootTmp.text = ModTranslation.GetString("OnboardingPlayBodyFoot");
 
         float colScale = 0.62f;
         _playColumnLeftTmp.fontSize = _bodyBaseFontSize * colScale;
-        _playColumnRightTmp.fontSize = _bodyBaseFontSize * colScale;
         _playColumnLeftTmp.alignment = TextAlignmentOptions.Top;
-        _playColumnRightTmp.alignment = TextAlignmentOptions.Top;
         _playColumnLeftTmp.enableWordWrapping = true;
-        _playColumnRightTmp.enableWordWrapping = true;
         _playColumnLeftTmp.rectTransform.sizeDelta = new Vector2(PlayColumnWidth, PlayColumnHeight);
-        _playColumnRightTmp.rectTransform.sizeDelta = new Vector2(PlayColumnWidth, PlayColumnHeight);
 
         _playFootTmp.fontSize = _bodyBaseFontSize * 0.55f;
         _playFootTmp.alignment = TextAlignmentOptions.Center;
@@ -582,19 +508,15 @@ public static class OnboardingPopup
         _playFootTmp.rectTransform.sizeDelta = new Vector2(13.5f, 1.6f);
 
         float z = _bodyBaseLocalPosition.z;
-        var leftPos = new Vector3(-PlayColumnOffsetX, PlayColumnTopY, z);
-        var rightPos = new Vector3(PlayColumnOffsetX, PlayColumnTopY, z);
+        var leftPos = new Vector3(0f, PlayColumnTopY, z);
         var footPos = new Vector3(0f, PlayFootY, z);
 
         _playColumnLeftTmp.transform.localPosition = leftPos;
-        _playColumnRightTmp.transform.localPosition = rightPos;
         _playFootTmp.transform.localPosition = footPos;
         _playColumnLeftTmp.gameObject.SetActive(true);
-        _playColumnRightTmp.gameObject.SetActive(true);
         _playFootTmp.gameObject.SetActive(true);
 
         RegisterAnimatedContent(_playColumnLeftTmp.transform, leftPos);
-        RegisterAnimatedContent(_playColumnRightTmp.transform, rightPos);
         RegisterAnimatedContent(_playFootTmp.transform, footPos);
     }
 
@@ -668,45 +590,23 @@ public static class OnboardingPopup
         }
     }
 
-    // 4ページ目「質問・バグ報告」: スクショ枠 (3つ横並び) + その下にステップキャプション + 最下部に注記。本文 (_bodyTmp) は使わない。
-    private static void ApplyBugReportScreenshotLayout()
+    private static void ApplyBugReportTextLayout()
     {
-        if (_bugReportFooterTmp == null || _bugReportCaptionTmps == null || _bugReportImageObjects == null) return;
-
-        _bugReportFooterTmp.text = ModTranslation.GetString("OnboardingBugReportBodyFooter");
-        _bugReportCaptionTmps[0].text = ModTranslation.GetString("OnboardingBugReportStep1Caption");
-        _bugReportCaptionTmps[1].text = ModTranslation.GetString("OnboardingBugReportStep2Caption");
-        _bugReportCaptionTmps[2].text = ModTranslation.GetString("OnboardingBugReportStep3Caption");
+        if (_bugReportFooterTmp == null || _bugReportCaptionTmp == null) return;
 
         float zText = _bodyBaseLocalPosition.z;
-        float imgZ = GetPopupForegroundZ(0.04f);
-
-        for (int i = 0; i < 3; i++)
-        {
-            float xPos = (i - 1) * BugReportImageSpacingX;
-            var sprite = AssetManager.GetAsset<Sprite>($"OnboardingBugReportStep{i + 1}", AssetManager.AssetBundleType.Sprite);
-            var imgGo = _bugReportImageObjects[i];
-            var sr = _bugReportImageRenderers[i];
-            imgGo.SetActive(true);
-            imgGo.transform.localPosition = new Vector3(xPos, BugReportImageLocalY, imgZ);
-            imgGo.transform.localScale = Vector3.one * BugReportImageDisplayScale;
-            sr.sprite = sprite;
-            sr.enabled = sprite != null;
-            sr.color = Color.white;
-            RegisterAnimatedContent(imgGo.transform, imgGo.transform.localPosition);
-
-            var cap = _bugReportCaptionTmps[i];
-            var capPos = new Vector3(xPos, BugReportCaptionLocalY, zText);
-            cap.transform.localPosition = capPos;
-            cap.fontSize = _bodyBaseFontSize * 0.5f;
-            cap.alignment = TextAlignmentOptions.Top;
-            cap.enableWordWrapping = true;
-            cap.rectTransform.sizeDelta = new Vector2(BugReportImageWidth + 0.4f, 1.7f);
-            cap.gameObject.SetActive(true);
-            RegisterAnimatedContent(cap.transform, capPos);
-        }
+        var captionPos = new Vector3(0f, BugReportCaptionLocalY, zText);
+        _bugReportCaptionTmp.text = ModTranslation.GetString("OnboardingBugReportStep1Caption");
+        _bugReportCaptionTmp.transform.localPosition = captionPos;
+        _bugReportCaptionTmp.fontSize = _bodyBaseFontSize * 0.5f;
+        _bugReportCaptionTmp.alignment = TextAlignmentOptions.Center;
+        _bugReportCaptionTmp.enableWordWrapping = true;
+        _bugReportCaptionTmp.rectTransform.sizeDelta = new Vector2(11f, 2.4f);
+        _bugReportCaptionTmp.gameObject.SetActive(true);
+        RegisterAnimatedContent(_bugReportCaptionTmp.transform, captionPos);
 
         var footerPos = new Vector3(0f, BugReportFooterLocalY, zText);
+        _bugReportFooterTmp.text = ModTranslation.GetString("OnboardingBugReportBodyFooter");
         _bugReportFooterTmp.transform.localPosition = footerPos;
         _bugReportFooterTmp.fontSize = _bodyBaseFontSize * 0.5f;
         _bugReportFooterTmp.alignment = TextAlignmentOptions.Center;
@@ -1039,9 +939,6 @@ public static class OnboardingPopup
     {
         if (_isPageTransitioning || Time.realtimeSinceStartup < _nextButtonUnlockTime) return;
 
-        if (_currentStep == AnalyticsStepIndex)
-            AcceptAnalytics();
-
         int nextStep = _currentStep + 1;
         if (nextStep >= Steps.Length)
         {
@@ -1060,18 +957,6 @@ public static class OnboardingPopup
         StartPageTransition(_currentStep - 1, -1);
     }
 
-    // 解析同意はオンボーディングの既読とは別管理にする。
-    // 途中で X を押された場合はここを通らず、Analytics.cs の単体ポップアップで同意を取る。
-    private static void AcceptAnalytics()
-    {
-        if (_hasAcceptedAnalytics) return;
-
-        ConfigRoles.IsSendAnalyticsPopupViewd.Value = true;
-        ConfigRoles.IsSendAnalytics.Value = true;
-        _hasAcceptedAnalytics = true;
-    }
-
-    // X や最終ページでオンボーディング自体を閉じる処理。解析同意の有無はここでは変えない。
     private static void CloseOnboarding()
     {
         ConfigRoles.IsOnboardingViewd.Value = true;
@@ -1080,10 +965,8 @@ public static class OnboardingPopup
         StartCloseTransition();
     }
 
-    // 最終ページから進んだ場合は、念のため解析同意も確定してから完了にする。
     private static void Complete()
     {
-        AcceptAnalytics();
         CloseOnboarding();
     }
 }

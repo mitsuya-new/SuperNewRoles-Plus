@@ -5,8 +5,6 @@ namespace SuperNewRoles.Modules;
 public static class ConfigRoles
 {
     public static ConfigEntry<bool> CanUseDataConnection;
-    public static ConfigEntry<bool> IsSendAnalytics;
-    public static ConfigEntry<bool> IsSendAnalyticsPopupViewd;
     public static ConfigEntry<bool> IsOnboardingViewd;
     public static ConfigEntry<bool> IsMuteLobbyBGM;
     public static ConfigEntry<bool> AutoCopyGameCode;
@@ -33,8 +31,6 @@ public static class ConfigRoles
     public static void Init()
     {
         CanUseDataConnection = SuperNewRolesPlugin.Instance.Config.Bind("Default", "CanUseDataConnectionForCosmetics", true, "コスメティックスをデータ通信でダウンロードするかどうか(Download cosmetics over mobile data?)");
-        IsSendAnalytics = SuperNewRolesPlugin.Instance.Config.Bind("Default", "IsSendAnalyticsSNR2", true, "アナリティクスを送信するかどうか(Send analytics?)");
-        IsSendAnalyticsPopupViewd = SuperNewRolesPlugin.Instance.Config.Bind("Default", "IsSendAnalyticsPopupViewd", false, "アナリティクスのポップアップが表示されたかどうか(Has the analytics popup been viewed?)");
         IsOnboardingViewd = SuperNewRolesPlugin.Instance.Config.Bind("Default", "IsOnboardingViewd", false, "初回起動時のオンボーディングが完了したかどうか(Has the first-launch onboarding been completed?)");
         IsMuteLobbyBGM = SuperNewRolesPlugin.Instance.Config.Bind("Custom", "IsMutedLobbyBGM", false, "ロビーBGMをミュートするかどうか(Mute lobby BGM?)");
         AutoCopyGameCode = SuperNewRolesPlugin.Instance.Config.Bind("Custom", "Auto Copy Game Code", true, "ゲームコードを自動でコピーするかどうか(Auto copy game code?)");
