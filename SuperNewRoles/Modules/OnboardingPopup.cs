@@ -944,17 +944,12 @@ public static class OnboardingPopup
             return;
         }
 
-        var logo = AssetManager.GetAsset<Sprite>("banner", AssetManager.AssetBundleType.Sprite);
-        if (logo == null) return;
-
         _welcomeLogoObject = new GameObject("OnboardingSNRLogo");
         _welcomeLogoObject.transform.SetParent(_popup.transform, false);
         _welcomeLogoObject.transform.localPosition = WithPopupForegroundZ(WelcomeLogoBaseLocalPosition, 0.05f);
         _welcomeLogoObject.transform.localScale = Vector3.one * WelcomeLogoScale;
 
-        var renderer = _welcomeLogoObject.AddComponent<SpriteRenderer>();
-        renderer.sprite = logo;
-        renderer.color = Color.white;
+        ModLogo.AddLabel(_welcomeLogoObject, _titleTmp);
 
         RegisterAnimatedContent(_welcomeLogoObject.transform, _welcomeLogoObject.transform.localPosition);
     }

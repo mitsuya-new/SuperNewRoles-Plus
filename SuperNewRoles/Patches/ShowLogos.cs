@@ -45,7 +45,7 @@ public static class MainMenuLogos
     {
         // アセットバンドルからロゴ画像を読み込み
         var bannerAssetName = GetBannerAssetName();
-        var logo = AssetManager.GetAsset<Sprite>(bannerAssetName, AssetManager.AssetBundleType.Sprite);
+        var logo = ModLogo.GetSprite() ?? AssetManager.GetAsset<Sprite>(bannerAssetName, AssetManager.AssetBundleType.Sprite);
         // フォールバック
         if (logo == null && bannerAssetName != DefaultBannerAssetName)
         {
@@ -301,41 +301,56 @@ public static class VersionTextHandler
     public static class ShowInGameLogosPatch
     {
         public static AspectPosition _aspectPosition { get; private set; }
+        private static TMPro.TextMeshPro versionText;
+
         public static void Postfix(HudManager __instance)
         {
-            GameObject _logoObject = new("Logo");
-            _logoObject.layer = 5;
-            _logoObject.transform.SetParent(__instance.transform);
-            _logoObject.transform.localScale = Vector3.one * 0.2f;
-            _logoObject.transform.localPosition = new(-3.8f, 2.5f, -1f);
-            var _logoRenderer = _logoObject.AddComponent<SpriteRenderer>();
-            // Hudの方はサイズ調整めんどくさかったのでパス
-            _logoRenderer.sprite = AssetManager.GetAsset<Sprite>(
-                "banner",
-                AssetManager.AssetBundleType.Sprite
-            );
-            // バージョンテキスト
-            var versionText = GameObject.Instantiate(__instance.roomTracker.text);
-            versionText.name = "VersionText";
-            GameObject.Destroy(versionText.GetComponent<RoomTracker>());
-            versionText.transform.SetParent(_logoObject.transform);
-            versionText.transform.localScale = Vector3.one * 2.55f;
-            versionText.transform.localPosition = new(-3.45f, -0.88f, 0f);
-            versionText.SetText($"<color=#ffa500>v{VersionInfo.VersionString}</color>");
-            _aspectPosition = _logoObject.AddComponent<AspectPosition>();
-            _aspectPosition.Alignment = AspectPosition.EdgeAlignments.LeftTop;
-            _aspectPosition.DistanceFromEdge = new(1, 0.27f);
+            var textObject = GameObject.Instantiate(__instance.roomTracker.text.gameObject, __instance.transform);
+            textObject.name = "Version Text";
+            textObject.layer = 5;
+            GameObject.Destroy(textObject.GetComponent<RoomTracker>());
+            versionText = textObject.GetComponent<TMPro.TextMeshPro>();
+            versionText.fontSizeMax = 2f;
+            versionText.fontSizeMin = 2f;
+            versionText.fontSize = 2f;
+            versionText.enableAutoSizing = false;
+            versionText.autoSizeTextContainer = true;
+            versionText.enableWordWrapping = false;
+            _aspectPosition = textObject.AddComponent<AspectPosition>();
+            _aspectPosition.parentCam = Camera.main;
+            _aspectPosition.updateAlways = true;
+            _aspectPosition.useGUILayout = true;
+            UpdateDisplay();
             _aspectPosition.OnEnable();
         }
-    }
-    [HarmonyPatch(typeof(ShipStatus), nameof(ShipStatus.Start))]
-    public static class ShipStatusPatch
-    {
-        public static void Postfix()
+
+        internal static void UpdateDisplay()
         {
-            ShowInGameLogosPatch._aspectPosition.Alignment = AspectPosition.EdgeAlignments.RightTop;
-            ShowInGameLogosPatch._aspectPosition.DistanceFromEdge = new(4.98f, 0.5f);
-            ShowInGameLogosPatch._aspectPosition.OnEnable();
+            if (versionText == null || _aspectPosition == null || AmongUsClient.Instance == null) return;
+            bool started = AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
+            string content = ModLogo.NameAndVersion;
+            if (started)
+            {
+                if (SuperNewRoles.Mode.ModeManager.IsModeActive)
+                    content += $"\n{ModTranslation.GetString("SettingMode")}:{SuperNewRoles.Mode.ModeManager.CurrentMode.ModeName}";
+                _aspectPosition.Alignment = AspectPosition.EdgeAlignments.RightTop;
+                _aspectPosition.DistanceFromEdge = new(4.2f, 0.35f);
+                versionText.alignment = TMPro.TextAlignmentOptions.TopRight;
+            }
+            else
+            {
+                content += $"\n{ModTranslation.GetString("creditsMain")}";
+                _aspectPosition.Alignment = AspectPosition.EdgeAlignments.LeftTop;
+                _aspectPosition.DistanceFromEdge = new(1.85f, 0.35f);
+                versionText.alignment = TMPro.TextAlignmentOptions.TopLeft;
+            }
+            if (versionText.text != content) versionText.SetText(content);
         }
+    }
+
+    [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
+    private static class InGameVersionUpdatePatch
+    {
+        private static void Postfix() => ShowInGameLogosPatch.UpdateDisplay();
     }
 }

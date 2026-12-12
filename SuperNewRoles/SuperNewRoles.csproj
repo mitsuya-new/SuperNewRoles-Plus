@@ -5,7 +5,9 @@
         <EnableHarmonyBatching Condition="'$(EnableHarmonyBatching)' == ''">true</EnableHarmonyBatching>
         <EnableHarmonyRegistry Condition="'$(EnableHarmonyRegistry)' == ''">$(EnableHarmonyBatching)</EnableHarmonyRegistry>
         <Version>3.3.0.6</Version>
-        <Description>SuperNewRoles</Description>
+        <Description>SuperNewRoles+</Description>
+        <Title>SuperNewRoles+</Title>
+        <Product>SuperNewRoles+</Product>
         <Authors>ykundesu</Authors>
         <langVersion>preview</langVersion>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -23,6 +25,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Resources\**" />
+        <EmbeddedResource Include="..\images\SNRImage.png" LogicalName="SuperNewRoles.Resources.MainMenuLogo.png" />
         <EmbeddedResource Include="$(PkgSixLabors_ImageSharp)\lib\net6.0\SixLabors.ImageSharp.dll"
                           LogicalName="SuperNewRoles.Dependencies.SixLabors.ImageSharp.dll" />
     </ItemGroup>

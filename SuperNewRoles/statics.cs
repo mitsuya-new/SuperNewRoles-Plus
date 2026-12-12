@@ -11,7 +11,7 @@ namespace SuperNewRoles;
 public static class PluginConfig
 {
     public const string Id = "jp.ykundesu.supernewrolesnext";
-    public const string Name = "SuperNewRoles";
+    public const string Name = "SuperNewRoles+";
     public const string ProcessName = "Among Us.exe";
     public const string ModGuid = "9f21dfdc-1224-4322-af7b-63db54cea706";
 }
@@ -63,7 +63,7 @@ public static class UIConfig
 {
     public static int OptionsPage = 1;
     public static int OptionsMaxPage = 0;
-    public static string ColorModName = $"<color=#ffa500>Super</color><color=#ff0000>New</color><color=#00ff00>Roles</color>";
+    public static string ColorModName = "<color=#fc7400>Super</color><color=#fc0000>New</color><color=#02e701>Roles</color><color=#00f2fc>+</color>";
     public static Sprite ModStamp;
 }
 

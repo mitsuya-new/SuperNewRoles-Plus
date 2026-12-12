@@ -199,7 +199,7 @@ public partial class SuperNewRolesPlugin : BasePlugin
         CustomRPCManagerLoadTask?.Wait();
         ReportLoadStage("RPC patching / pending patch waits");
 
-        Logger.LogInfo("SuperNewRoles loaded");
+        Logger.LogInfo($"{PluginConfig.Name} loaded");
         Logger.LogInfo("--------------------------------");
         Logger.LogInfo(ModTranslation.GetString("WelcomeNextSuperNewRoles"));
         Logger.LogInfo("--------------------------------");

@@ -107,7 +107,7 @@ internal static class AnnouncementSelectMenuHelper
     private const string DefaultCategory = SnrCategory;
     private const string SnrNotificationHeaderTitleFallbackSuffix = "の通知";
     private const string SnrBrandName = "SuperNewRoles";
-    private const string SnrBrandColorFallback = "<color=#ffa500>Super</color><color=#ff0000>New</color><color=#00ff00>Roles</color>";
+    private const string SnrBrandColorFallback = "<color=#fc7400>Super</color><color=#fc0000>New</color><color=#02e701>Roles</color><color=#00f2fc>+</color>";
     private const float MenuScale = 0.23f;
     private const int SnrNumberOffset = 1_000_000_000;
     private const int SnrNumberModulo = 1_000_000_000;
@@ -1146,15 +1146,11 @@ internal static class AnnouncementSelectMenuHelper
         Transform logoTransform = popup.transform.Find("SNRLogo");
         if (logoTransform == null)
         {
-            var logoSprite = AssetManager.GetAsset<Sprite>("banner", AssetManager.AssetBundleType.Sprite);
-            if (logoSprite == null) return;
-
             GameObject logoObject = new GameObject("SNRLogo");
             logoObject.transform.SetParent(popup.transform, false);
 
-            var spriteRenderer = logoObject.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = logoSprite;
-            spriteRenderer.sortingOrder = 10;
+            var text = ModLogo.AddLabel(logoObject, FindAnnouncementHeaderTitleText(popup));
+            text.GetComponent<MeshRenderer>().sortingOrder = 10;
             logoTransform = logoObject.transform;
         }
 

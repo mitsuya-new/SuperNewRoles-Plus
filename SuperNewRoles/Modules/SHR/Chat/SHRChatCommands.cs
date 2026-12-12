@@ -106,7 +106,7 @@ public static class SHRChatCommands
                 foreach (var viewer in Recipients(source, false)) SendWelcome(viewer);
                 break;
             case Command.Version:
-                PublicReply(source, "SuperHostRoles / SuperNewRoles " + VersionInfo.VersionString);
+                PublicReply(source, "SuperHostRoles / " + Statics.ModName + " " + VersionInfo.VersionString);
                 break;
             case Command.AllRoles:
                 AllRoles(source, argument);

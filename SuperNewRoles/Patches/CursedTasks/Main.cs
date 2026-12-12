@@ -74,8 +74,8 @@ public static class Main
         _cursedLogoObject.transform.SetParent(logoObject.transform);
 
         // 既存ロゴの右隣に少しだけずらして配置
-        _cursedLogoObject.transform.localScale = Vector3.one;
-        _cursedLogoObject.transform.localPosition = new Vector3(-4.75f, 1.3f, -0.1f);
+        _cursedLogoObject.transform.localScale = Vector3.one * 0.2f;
+        _cursedLogoObject.transform.localPosition = new Vector3(-0.95f, 0.26f, -0.02f);
         _cursedLogoObject.transform.rotation = Quaternion.Euler(0f, 0f, 20f);
 
         var renderer = _cursedLogoObject.AddComponent<SpriteRenderer>();
