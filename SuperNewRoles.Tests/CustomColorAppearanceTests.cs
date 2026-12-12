@@ -8,6 +8,21 @@ namespace SuperNewRoles.Tests;
 public class CustomColorAppearanceTests
 {
     [Fact]
+    public void LobbyPollingSendsOnlyChangedColorsToEachConnection()
+    {
+        var cache = new CustomColorSyncCache();
+        Assert.True(cache.NeedsUpdate(10, 20, 30));
+        cache.Record(10, 20, 30);
+        for (int i = 0; i < 1200; i++) Assert.False(cache.NeedsUpdate(10, 20, 30));
+        Assert.True(cache.NeedsUpdate(10, 20, 31));
+        Assert.True(cache.NeedsUpdate(10, 20, -1));
+        Assert.True(cache.NeedsUpdate(10, 21, 30));
+        Assert.True(cache.NeedsUpdate(11, 20, 30));
+        cache.Clear();
+        Assert.True(cache.NeedsUpdate(10, 20, 30));
+    }
+
+    [Fact]
     public void EveryByteColorRequestStaysInsideTheVanillaPaletteOnTheWire()
     {
         for (int fallback = -1; fallback <= 255; fallback++)

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using AmongUs.Data;
 using HarmonyLib;
+using InnerNet;
 using SuperNewRoles.CustomOptions.Categories;
 using SuperNewRoles.CustomCosmetics.CosmeticsPlayer;
 using SuperNewRoles.Modules;
@@ -14,11 +15,25 @@ using UnityEngine;
 
 namespace SuperNewRoles.CustomCosmetics;
 
+internal sealed class CustomColorSyncCache
+{
+    private readonly Dictionary<(uint Source, uint Viewer), int> sent = new();
+
+    internal bool NeedsUpdate(uint source, uint viewer, int color)
+        => !sent.TryGetValue((source, viewer), out int previous) || previous != color;
+
+    internal void Record(uint source, uint viewer, int color) => sent[(source, viewer)] = color;
+    internal void Clear() => sent.Clear();
+}
+
 internal static class CustomColorAppearance
 {
     private static readonly Dictionary<byte, (PlayerControl Player, int Color)> appearances = new();
+    private static readonly Dictionary<byte, int> pendingAppearances = new();
+    private static readonly CustomColorSyncCache sent = new();
     private static readonly MethodInfo SyncMethod = typeof(CustomColorAppearance).GetMethod(nameof(RpcSetAppearance));
     private static int? savedColor;
+    private static float nextLobbyUpdate;
     private static string SavePath => Path.Combine(SuperNewRolesPlugin.BaseDirectory, "SaveData", "ModColor.txt");
     internal static bool PreviewVanilla;
 
@@ -108,7 +123,9 @@ internal static class CustomColorAppearance
             if (peer?.Data == null || peer.AmOwner || peer.Data.Disconnected || viewer != null && peer != viewer) continue;
             if (!SyncVersion.VersionData.IsError.TryGetValue(peer.PlayerId, out var error) || error != SyncErrorType.NotMismatch) continue;
             int target = AmongUsClient.Instance.GetClientIdFromCharacter(peer);
-            if (target >= 0) CustomRPCManager.SendRpcTo(SyncMethod, null, new object[] { player.PlayerId, color }, target);
+            if (target < 0 || !sent.NeedsUpdate(player.NetId, peer.NetId, color)) continue;
+            CustomRPCManager.SendRpcTo(SyncMethod, null, new object[] { player.PlayerId, color }, target);
+            sent.Record(player.NetId, peer.NetId, color);
         }
     }
 
@@ -116,7 +133,12 @@ internal static class CustomColorAppearance
     public static void RpcSetAppearance(byte playerId, int color)
     {
         var player = PlayerControl.AllPlayerControls.ToArray().FirstOrDefault(p => p.PlayerId == playerId);
-        if (player?.Data != null) Apply(player, color);
+        if (player?.Data == null) pendingAppearances[playerId] = color;
+        else
+        {
+            pendingAppearances.Remove(playerId);
+            Apply(player, color);
+        }
     }
 
     private static void Apply(PlayerControl player, int color)
@@ -139,6 +161,54 @@ internal static class CustomColorAppearance
         layers.hat2?.SetMaterialColor(displayColor);
         layers.visor1?.SetMaterialColor(displayColor);
         layers.visor2?.SetMaterialColor(displayColor);
+    }
+
+    private static void UpdateLobby()
+    {
+        var client = AmongUsClient.Instance;
+        if (client == null || Time.unscaledTime < nextLobbyUpdate) return;
+        nextLobbyUpdate = Time.unscaledTime + 0.5f;
+        foreach (var pending in pendingAppearances.ToArray())
+        {
+            var player = PlayerControl.AllPlayerControls.ToArray().FirstOrDefault(p => p.PlayerId == pending.Key);
+            if (player?.Data == null) continue;
+            pendingAppearances.Remove(pending.Key);
+            Apply(player, pending.Value);
+        }
+        if (client.GameState != InnerNetClient.GameStates.Joined) return;
+        SyncLocal();
+        foreach (var entry in appearances.Values.ToArray())
+            if (entry.Player?.Data != null && !entry.Player.Data.Disconnected && !entry.Player.AmOwner)
+                RefreshAppearance(entry.Player);
+    }
+
+    [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
+    private static class LobbyUpdatePatch
+    {
+        private static void Postfix() => UpdateLobby();
+    }
+
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]
+    private static class JoinedPatch
+    {
+        private static void Prefix()
+        {
+            appearances.Clear();
+            pendingAppearances.Clear();
+            sent.Clear();
+            nextLobbyUpdate = 0f;
+        }
+    }
+
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnPlayerLeft))]
+    private static class LeftPatch
+    {
+        private static void Prefix([HarmonyArgument(0)] ClientData data)
+        {
+            if (data?.Character == null) return;
+            appearances.Remove(data.Character.PlayerId);
+            pendingAppearances.Remove(data.Character.PlayerId);
+        }
     }
 
     [HarmonyPatch(typeof(CosmeticsLayer), nameof(CosmeticsLayer.GetColorBlindText))]
@@ -217,8 +287,12 @@ internal static class CustomColorAppearance
     {
         private static void Postfix(PlayerControl __instance)
         {
-            appearances.Remove(__instance.PlayerId);
-            if (__instance.AmOwner) Apply(__instance, SelectedColor);
+            if (appearances.TryGetValue(__instance.PlayerId, out var previous) && previous.Player != __instance)
+                appearances.Remove(__instance.PlayerId);
+            if (__instance.Data == null) return;
+            if (__instance.AmOwner) SyncLocal();
+            else if (pendingAppearances.Remove(__instance.PlayerId, out int color)) Apply(__instance, color);
+            else if (appearances.ContainsKey(__instance.PlayerId)) RefreshAppearance(__instance);
         }
     }
 }
