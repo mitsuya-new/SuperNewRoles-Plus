@@ -172,7 +172,6 @@ public partial class SuperNewRolesPlugin : BasePlugin
         CustomColors.Load();
         CustomColorAppearance.PrepareCustomization();
         ApiServerManager.Initialize();
-        RequestInGameManager.Load();
         PlayerIdentityStore.TryLoad();
         FixOver15();
         StartGameHandlerManager.Load();
