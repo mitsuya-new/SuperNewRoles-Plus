@@ -6,6 +6,34 @@ namespace SuperNewRoles.Tests;
 
 public class SHRPetsTests
 {
+    [Fact]
+    public void RepeatedPlayerDataUpdatesDoNotRepeatTheSamePetRpc()
+    {
+        var cache = new SHRPetViewCache();
+        Assert.True(cache.NeedsUpdate(10, 20, ""));
+        cache.Record(10, 20, "");
+        for (int frame = 0; frame < 1200; frame++) Assert.False(cache.NeedsUpdate(10, 20, ""));
+        Assert.True(cache.NeedsUpdate(10, 20, "pet_test"));
+        cache.Record(10, 20, "pet_test");
+        Assert.False(cache.NeedsUpdate(10, 20, "pet_test"));
+    }
+
+    [Fact]
+    public void ChangedPetsAndNewPlayersResyncWithoutInvalidatingOtherSubjects()
+    {
+        var cache = new SHRPetViewCache();
+        cache.Record(10, 20, "");
+        cache.Record(10, 21, "");
+        cache.Record(11, 20, "pet_test");
+        cache.Invalidate(10);
+        Assert.True(cache.NeedsUpdate(10, 20, ""));
+        Assert.True(cache.NeedsUpdate(10, 21, ""));
+        Assert.False(cache.NeedsUpdate(11, 20, "pet_test"));
+        Assert.True(cache.NeedsUpdate(11, 22, ""));
+        cache.Clear();
+        Assert.True(cache.NeedsUpdate(11, 20, "pet_test"));
+    }
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("", true)]

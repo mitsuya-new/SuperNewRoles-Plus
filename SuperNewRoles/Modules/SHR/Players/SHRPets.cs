@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using AmongUs.InnerNet.GameDataMessages;
 using HarmonyLib;
 using Hazel;
@@ -8,11 +10,24 @@ using UnityEngine;
 
 namespace SuperNewRoles.Mode;
 
+internal sealed class SHRPetViewCache
+{
+    private readonly Dictionary<(uint Subject, uint Viewer), string> sent = new();
+    internal bool NeedsUpdate(uint subject, uint viewer, string pet)
+        => !sent.TryGetValue((subject, viewer), out var previous) || previous != pet;
+    internal void Record(uint subject, uint viewer, string pet) => sent[(subject, viewer)] = pet;
+    internal void Invalidate(uint subject)
+    {
+        foreach (var key in sent.Keys.Where(key => key.Subject == subject).ToArray()) sent.Remove(key);
+    }
+    internal void Clear() => sent.Clear();
+}
+
 public static class SHRPets
 {
     private const string DefaultPet = "pet_test";
     private static readonly Dictionary<byte, (PlayerControl Player, string Original)> Granted = new();
-    private static readonly Dictionary<(byte, byte), (PlayerControl Subject, PlayerControl Viewer, string Pet)> Sent = new();
+    private static readonly SHRPetViewCache Sent = new();
     private static bool active;
     private static float nextUpdate;
 
@@ -32,6 +47,7 @@ public static class SHRPets
             if (!NeedsPet(original)) continue;
             Granted[player.PlayerId] = (player, original);
             SetPetImmediately(player, DefaultPet);
+            Logger.Info($"Granted default pet player={player.PlayerId}", "SHR.Pets");
         }
         active = true;
         Sent.Clear();
@@ -41,13 +57,9 @@ public static class SHRPets
 
     private static void SetPetImmediately(PlayerControl player, string pet)
     {
-        byte sequence = player.GetNextRpcSequenceId(RpcCalls.SetPetStr);
+        player.RpcSetPet(pet);
         player.Data.UpdatePet(pet);
         player.SetPet(pet, player.Data.DefaultOutfit.ColorId);
-        var client = AmongUsClient.Instance;
-        var writer = client.StartRpcImmediately(player.NetId, (byte)RpcCalls.SetPetStr, SendOption.Reliable);
-        new RpcSetPetStrMessage(player.NetId, pet, sequence).SerializeRpcValues(writer);
-        client.FinishRpcImmediately(writer);
     }
 
     private static string RealPet(PlayerControl player) => SHRCamouflagerController.OriginalPet(player) ?? "";
@@ -55,7 +67,7 @@ public static class SHRPets
     internal static void Invalidate(PlayerControl player)
     {
         if (!active || AmongUsClient.Instance?.AmHost != true || player == null) return;
-        foreach (var viewer in PlayerControl.AllPlayerControls) Sent.Remove((player.PlayerId, viewer.PlayerId));
+        Sent.Invalidate(player.NetId);
         nextUpdate = Mathf.Min(nextUpdate, Time.unscaledTime + 0.15f);
     }
 
@@ -63,17 +75,44 @@ public static class SHRPets
     {
         string pet = PetForViewer(subject == viewer, RealPet(subject));
         new RpcSetPetStrMessage(subject.NetId, pet, sequence).SerializeRpcValues(writer);
-        Sent[(subject.PlayerId, viewer.PlayerId)] = (subject, viewer, pet);
+        Sent.Record(subject.NetId, viewer.NetId, pet);
     }
 
     internal static void AppendPetState(MessageWriter writer, PlayerControl subject, PlayerControl viewer)
     {
         if (!active) return;
+        string pet = PetForViewer(subject == viewer, RealPet(subject));
+        if (!Sent.NeedsUpdate(subject.NetId, viewer.NetId, pet)) return;
         writer.StartMessage((byte)GameDataTypes.RpcFlag);
         writer.WritePacked(subject.NetId);
         writer.Write((byte)RpcCalls.SetPetStr);
         WritePet(writer, subject, viewer, subject.GetNextRpcSequenceId(RpcCalls.SetPetStr));
         writer.EndMessage();
+    }
+
+    internal static IDisposable SerializeForViewer(PlayerControl subject, PlayerControl viewer)
+        => active && subject?.Data != null ? new PetSerializationScope(subject, viewer) : null;
+
+    private sealed class PetSerializationScope : IDisposable
+    {
+        private readonly List<(NetworkedPlayerInfo.PlayerOutfit Outfit, string Pet)> originals = new();
+
+        internal PetSerializationScope(PlayerControl subject, PlayerControl viewer)
+        {
+            string pet = PetForViewer(subject == viewer, RealPet(subject));
+            var seen = new HashSet<IntPtr>();
+            foreach (var outfit in subject.Data.Outfits.Values)
+            {
+                if (outfit == null || !seen.Add(outfit.Pointer)) continue;
+                originals.Add((outfit, outfit.PetId));
+                outfit.PetId = pet;
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (var original in originals) original.Outfit.PetId = original.Pet;
+        }
     }
 
     private static void Update()
@@ -96,8 +135,7 @@ public static class SHRPets
             {
                 if (subject?.Data == null || subject.Data.Disconnected) continue;
                 string pet = PetForViewer(subject == viewer, RealPet(subject));
-                if (Sent.TryGetValue((subject.PlayerId, viewer.PlayerId), out var previous)
-                    && previous.Subject == subject && previous.Viewer == viewer && previous.Pet == pet) continue;
+                if (!Sent.NeedsUpdate(subject.NetId, viewer.NetId, pet)) continue;
                 if (!sequences.TryGetValue(subject.PlayerId, out var sequence))
                     sequences[subject.PlayerId] = sequence = subject.GetNextRpcSequenceId(RpcCalls.SetPetStr);
                 batch.Add(writer =>
@@ -141,12 +179,4 @@ public static class SHRPets
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.Shapeshift))]
     public static class ShapePatch { public static void Postfix(PlayerControl __instance) => Invalidate(__instance); }
 
-    [HarmonyPatch(typeof(NetworkedPlayerInfo), nameof(NetworkedPlayerInfo.Serialize))]
-    public static class SerializePatch
-    {
-        public static void Postfix(NetworkedPlayerInfo __instance, bool __result)
-        {
-            if (__result && !SHRMeetingChat.IsSerializingPrivateState) Invalidate(__instance.Object);
-        }
-    }
 }

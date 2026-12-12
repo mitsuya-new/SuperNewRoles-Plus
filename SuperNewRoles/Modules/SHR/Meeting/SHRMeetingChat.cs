@@ -219,7 +219,10 @@ public static class SHRMeetingChat
             writer.StartMessage(1);
             writer.WritePacked(data.NetId);
             privateSerialization++;
-            try { data.Serialize(writer, false); }
+            try
+            {
+                using (SHRPets.SerializeForViewer(subject, viewer)) data.Serialize(writer, false);
+            }
             finally { privateSerialization--; }
             writer.EndMessage();
         }
@@ -246,7 +249,10 @@ public static class SHRMeetingChat
             writer.StartMessage(1);
             writer.WritePacked(data.NetId);
             privateSerialization++;
-            try { data.Serialize(writer, false); }
+            try
+            {
+                using (SHRPets.SerializeForViewer(subject, viewer)) data.Serialize(writer, false);
+            }
             finally { privateSerialization--; }
             writer.EndMessage();
         }
@@ -319,7 +325,10 @@ public static class SHRMeetingChat
             writer.StartMessage(1);
             writer.WritePacked(data.NetId);
             privateSerialization++;
-            try { data.Serialize(writer, false); }
+            try
+            {
+                using (SHRPets.SerializeForViewer(data.Object, viewer)) data.Serialize(writer, false);
+            }
             finally { privateSerialization--; }
             writer.EndMessage();
             writer.EndMessage();
