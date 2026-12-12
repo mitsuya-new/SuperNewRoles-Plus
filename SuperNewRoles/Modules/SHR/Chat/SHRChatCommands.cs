@@ -14,7 +14,7 @@ namespace SuperNewRoles.Mode;
 
 public static class SHRChatCommands
 {
-    internal enum Command { None, List, EnabledRoles, RoleInfo, Welcome, Version, AllRoles, Settings, Winners, Template, Say, MyRole, KillFlash }
+    internal enum Command { None, List, EnabledRoles, RoleInfo, Welcome, Version, AllRoles, Settings, Winners, Template, Say, MyRole, KillFlash, ThisModIsSNR }
     internal const string CommanderTitle = "<size=200%><color=#ffa500>Super</color><color=#ff0000>Host</color><color=#00ff00>Roles</color></size>";
     private const string Separator = "<color=#4d4398><size=80%>|-----------------------------------------------------------------------------|</size></color>\n";
     private static readonly Dictionary<byte, (int GameId, Queue<(string Title, string Text)> Messages)> pendingReplies = new();
@@ -41,6 +41,7 @@ public static class SHRChatCommands
             "/say" => Command.Say,
             "/m" or "/myrole" => Command.MyRole,
             "/kf" => Command.KillFlash,
+            "/h" or "/help" or "/n" or "/now" or "/l" or "/tp" or "/r" => Command.ThisModIsSNR,
             _ => Command.None,
         };
     }
@@ -133,6 +134,11 @@ public static class SHRChatCommands
                 break;
             case Command.KillFlash:
                 SHRKillFlash.Request(source);
+                break;
+            case Command.ThisModIsSNR:
+                Reply(source, CommanderTitle, ModTranslation.GetString("SHR.Commands.ThisModIsSNR.Personal"), wrapLongLines: false);
+                foreach (var viewer in Recipients(PlayerControl.LocalPlayer, false))
+                    Reply(viewer, CommanderTitle, ModTranslation.GetString("SHR.Commands.ThisModIsSNR.Everyone"), wrapLongLines: false);
                 break;
         }
     }
@@ -414,8 +420,8 @@ public static class SHRChatCommands
             .OrderBy(entry => entry.Option.AssignTeam == AssignedTeamType.Impostor ? 0
                 : entry.Option.AssignTeam == AssignedTeamType.Crewmate ? 1 : 2)
             .ThenByDescending(entry => entry.Option.Percentage).ToArray();
-        if (entries.Length == 0) return "<size=80%><color=#FFFFFF><u>" + ModTranslation.GetString("SHR.Commands.NoneEnabled") + "</u></color></size>";
-        var result = new StringBuilder("<size=80%><color=#FFFFFF><u>");
+        if (entries.Length == 0) return "<size=80%><color=#FFFFFF>" + ModTranslation.GetString("SHR.Commands.NoneEnabled") + "</color></size>";
+        var result = new StringBuilder("<size=80%><color=#FFFFFF>");
         result.AppendLine(ModTranslation.GetString("SHR.Commands.LegacyEnabledRoles")).AppendLine();
         foreach (var team in entries.GroupBy(entry => entry.Option.AssignTeam))
         {
@@ -428,7 +434,7 @@ public static class SHRChatCommands
                 ModTranslation.GetString(entry.Option.RoleId.ToString()), entry.Option.NumberOfCrews, entry.Option.Percentage))));
             result.AppendLine("　");
         }
-        return result.ToString().TrimEnd() + "</u></color></size>";
+        return result.ToString().TrimEnd() + "</color></size>";
     }
 
     private static void RoleInfo(PlayerControl source, string name)
