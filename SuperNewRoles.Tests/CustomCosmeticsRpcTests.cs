@@ -21,7 +21,7 @@ public class CustomCosmeticsRpcTests
     public void CosmeticSyncReusesTheRpcRecognizedByOfficialClients()
     {
         var method = typeof(PlayerControlRpcExtensions).GetMethod(nameof(PlayerControlRpcExtensions.RpcCustomSetCosmetics));
-        var profile = SNRProtocolCompatibility.LoadProfile("3.3.0.5");
+        var profile = SNRProtocolCompatibility.LoadProfile("3.3.0.6");
         Assert.Equal(CustomRPCManager.GetStableMethodSignature(method!),
             profile.RpcMethods[CustomRPCManager.GetDeterministicRpcId(method!)]);
     }

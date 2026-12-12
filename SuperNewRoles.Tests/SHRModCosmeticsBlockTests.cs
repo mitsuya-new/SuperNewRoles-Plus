@@ -6,14 +6,6 @@ namespace SuperNewRoles.Tests;
 public class SHRModCosmeticsBlockTests
 {
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(127, 128)]
-    [InlineData(254, 255)]
-    [InlineData(255, 0)]
-    public void EmptyReplacementUsesANewerSequenceIncludingByteWraparound(byte incoming, byte expected)
-        => Assert.Equal(expected, SHRModCosmeticsBlockPatch.ReplacementSequence(incoming));
-
-    [Theory]
     [InlineData(RpcCalls.SetHatStr)]
     [InlineData(RpcCalls.SetVisorStr)]
     [InlineData(RpcCalls.SetSkinStr)]

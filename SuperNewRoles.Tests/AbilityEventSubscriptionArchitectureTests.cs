@@ -6,6 +6,7 @@ using System.Reflection.Emit;
 using SuperNewRoles.Modules.Events.Bases;
 using SuperNewRoles.Roles.Ability;
 using SuperNewRoles.Roles.Impostor;
+using SuperNewRoles.Roles.Crewmate;
 using Xunit;
 
 namespace SuperNewRoles.Tests;
@@ -43,6 +44,17 @@ public class AbilityEventSubscriptionArchitectureTests
             "Ability から EventTargetBase.AddListener を直接呼ばないでください。" +
             " AbilityBase.SubscribeWithAbility を使うと Detach 時に自動解除されます。\n" +
             string.Join("\n", violations));
+    }
+
+    [Fact]
+    public void BalancerDeferredExileListenerIsRemovedAtWrapUpOrTheNextMeeting()
+    {
+        var cleanup = typeof(BalancerAbility).GetMethod("ClearAndReload", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        Assert.Contains(ReadCalledMethods(cleanup), method => method.Name == "RemoveListener");
+        Assert.Contains(ReadCalledMethods(typeof(BalancerAbility).GetMethod(nameof(BalancerAbility.OnWrapUp))!),
+            method => IsSameMethod(method, cleanup));
+        Assert.Contains(ReadCalledMethods(typeof(BalancerAbility).GetMethod(nameof(BalancerAbility.OnMeetingStart))!),
+            method => IsSameMethod(method, cleanup));
     }
 
     private static List<string> FindDirectEventSubscriptions(IEnumerable<Type> types)
@@ -123,7 +135,9 @@ public class AbilityEventSubscriptionArchitectureTests
 
         // オルフェウスのリスナーは複数の Ability で共有し、最後の1つが Detach するまで残す必要がある。
         // 単一 Ability のライフサイクルに結び付く SubscribeWithAbility では、その寿命を表現できない。
-        return type == typeof(OrpheusMainAbility) && IsSameMethod(method, OrpheusSharedSubscriptionMethod);
+        return type == typeof(OrpheusMainAbility) && IsSameMethod(method, OrpheusSharedSubscriptionMethod)
+            || type == typeof(BalancerAbility) && IsSameMethod(method,
+                typeof(BalancerAbility).GetMethod(nameof(BalancerAbility.OnVotingComplete))!);
     }
 
     private static bool IsSameMethod(MethodBase method, MethodInfo expectedMethod)

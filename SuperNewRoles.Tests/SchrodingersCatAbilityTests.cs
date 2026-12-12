@@ -7,6 +7,22 @@ namespace SuperNewRoles.Tests;
 public class SchrodingersCatAbilityTests
 {
     [Theory]
+    [InlineData(true, true, SchrodingersCatTeam.Jackal, false, false, false)]
+    [InlineData(true, true, SchrodingersCatTeam.Jackal, true, false, true)]
+    [InlineData(true, true, SchrodingersCatTeam.Pavlovs, false, false, false)]
+    [InlineData(true, true, SchrodingersCatTeam.Pavlovs, false, true, true)]
+    [InlineData(true, true, SchrodingersCatTeam.Impostor, false, false, true)]
+    [InlineData(true, true, SchrodingersCatTeam.Crewmate, false, false, false)]
+    [InlineData(false, true, SchrodingersCatTeam.Impostor, false, false, false)]
+    [InlineData(true, false, SchrodingersCatTeam.Impostor, false, false, false)]
+    public void ObservationSuicide_RequiresEligibleKillerAndEnabledSettings(bool catHasKill,
+        bool suicideEnabled, SchrodingersCatTeam faction, bool isJackalOrSidekick, bool isPavlovsDog, bool expected)
+    {
+        SchrodingersCatAbility.ShouldTriggerObservationSuicide(catHasKill, suicideEnabled,
+            faction, isJackalOrSidekick, isPavlovsDog).Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData(0f, 0f, true)]
     [InlineData(1.5f, 0f, true)]
     [InlineData(3.5f, 0f, true)]
