@@ -61,6 +61,9 @@ public class CustomSidekickButtonAbility : TargetCustomButtonBase
     public Action<float> OnCooldownStarted;
     private bool _sidekickCreated = false;
 
+    internal void CopyCreationState(CustomSidekickButtonAbility previous)
+        => _sidekickCreated = previous._sidekickCreated;
+
     public override Color32 OutlineColor => new(0, 255, 255, 255);
     public override Sprite Sprite => _options.SidekickSprite;
     public override string buttonText => _options.SidekickText;
@@ -116,10 +119,13 @@ public class CustomSidekickButtonAbility : TargetCustomButtonBase
             }
         }
         _options.OnSidekickCreated?.Invoke(target);
-        _sidekickCreated = true;
+        if (!success)
+        {
+            _sidekickCreated = true;
+            Count--;
+        }
         ResetTimer();
         OnCooldownStarted?.Invoke(DefaultTimer);
-        Count--;
         return success;
     }
 
@@ -139,11 +145,16 @@ public class CustomSidekickButtonAbility : TargetCustomButtonBase
     public void RpcSidekicked(ExPlayerControl player, SidekickData data)
     {
         if (player == null || data == null) return;
+        _sidekickCreated = true;
+        Count--;
         Logger.Info($"RpcSidekicked: {player.PlayerId}, {data.RoleId}, {data.IsVanilla}, {data.IsPromote}, {data.PromoteToRole}, {data.PromoteToRoleVanilla}");
 
         if (SuperNewRoles.Mode.ModeManager.IsMode(SuperNewRoles.Modules.ModeId.SuperHostRoles))
             Logger.Info($"Before sidekick source={Player.PlayerId} sourcePosition={Player.GetTruePosition()} target={player.PlayerId} targetPosition={player.GetTruePosition()}", "SHR.Position");
         SuperNewRoles.Mode.SHRSpawnPositionGuard.Capture(player, "sidekick");
+        if (data.IsVanilla && player.Player.Data?.Role?.Role != data.RoleType)
+            RoleManager.Instance.SetRole(player, data.RoleType);
+
         player.SetRole(data.RoleId);
         if (data.IsPromote)
         {
@@ -165,8 +176,6 @@ public class CustomSidekickButtonAbility : TargetCustomButtonBase
             Logger.Info("SidekickData AttachAbility to player: " + player.PlayerId);
             player.AttachAbility(promoteAbility, new AbilityParentRole(player, player.roleBase));
         }
-        if (data.IsVanilla)
-            RoleManager.Instance.SetRole(player, data.RoleType);
         if (data.RoleId == RoleId.MadKiller)
             SuperNewRoles.Mode.SHRMadKillerSupport.OnCreated(player);
         if (SuperNewRoles.Mode.SHRHackerMadmateAbility.IsCreation(Player.Role, data.RoleId))

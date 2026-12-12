@@ -9,6 +9,7 @@ using SuperNewRoles.Roles;
 using SuperNewRoles.Roles.Ability;
 using SuperNewRoles.Roles.CrewMate;
 using SuperNewRoles.Roles.Impostor;
+using SuperNewRoles.Roles.Neutral;
 using UnityEngine;
 
 namespace SuperNewRoles.Modules;
@@ -196,6 +197,14 @@ public static class NameText
         UpdateVisible(player, hrg);
         NameTextUpdateEvent.Invoke(player, isRoleVisible);
         NameTextUpdateVisiableEvent.Invoke(player, isRoleVisible);
+
+        if (player.GetAbility<MoiraMeetingAbility>() is { IsPubliclyRevealed: true })
+        {
+            var color = Moira.Instance.RoleColor;
+            player.cosmetics.nameText.color = color;
+            if (player.VoteArea != null)
+                player.VoteArea.NameText.color = color;
+        }
     }
     public static void SetCustomTaskCount(ExPlayerControl player, int completed, int total, bool showOnMeeting = false, bool showCompletedOnComms = false)
     {

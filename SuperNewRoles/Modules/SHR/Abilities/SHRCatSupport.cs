@@ -58,6 +58,6 @@ internal static class SHRCatSupport
     }
 
     internal static string SuicideWarning(ExPlayerControl player)
-        => player.IsAlive() && ExPlayerControl.ExPlayerControls.Any(cat => cat.GetAbility<SchrodingersCatAbility>()?.IsSHRSuicideTarget(player) == true)
+        => player.IsAlive() && player.GetAbility<CatObservationSuicideAbility>()?.Pending == true
             ? "\n" + ModTranslation.GetString("SchrodingersCatSuicideText") : "";
 }

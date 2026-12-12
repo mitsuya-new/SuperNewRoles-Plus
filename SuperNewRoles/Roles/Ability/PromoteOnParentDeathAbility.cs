@@ -40,6 +40,7 @@ public class PromoteOnParentDeathAbility : AbilityBase
             || AmongUsClient.Instance?.GameState != InnerNet.InnerNetClient.GameStates.Started || AmongUsClient.Instance.IsGameOver)) return;
         if (_hasPromoted) return;
         if (IsOwnerStillOriginalRole()) return;
+        if (SuperNewRoles.Roles.Neutral.MoiraMeetingAbility.IsAwaitingParentTransfer(Owner)) return;
         Promote();
         _hasPromoted = true;
     }

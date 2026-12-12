@@ -64,6 +64,26 @@ public static class MeetingTimerSyncPatch
         meetingHud.discussionTimer = hostDiscussionTimer;
     }
 
+    internal static void EnsureMinimumRemainingTime(MeetingHud meetingHud, int minimumSeconds)
+    {
+        if (minimumSeconds <= 0 || !IsVotingPhase(meetingHud.state))
+            return;
+
+        var options = GameManager.Instance?.LogicOptions?.TryCast<LogicOptionsNormal>();
+        if (options == null) return;
+
+        int votingTime = options.GetVotingTime();
+        if (votingTime <= 0) return;
+
+        float meetingDuration = options.GetDiscussionTime() + votingTime;
+        if (meetingDuration - meetingHud.discussionTimer >= minimumSeconds)
+            return;
+
+        meetingHud.discussionTimer = meetingDuration - minimumSeconds;
+        syncTimer = SyncInterval;
+        RpcSyncMeetingTimer(MeetingStartEvent.MeetingCount, meetingHud.state, meetingHud.discussionTimer);
+    }
+
     private static bool CanSendState(MeetingHud.MeetingStates state)
     {
         return IsVotingPhase(state) || state == MeetingHud.MeetingStates.Results;

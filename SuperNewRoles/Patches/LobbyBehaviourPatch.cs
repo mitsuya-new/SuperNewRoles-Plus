@@ -1,4 +1,5 @@
 using HarmonyLib;
+using SuperNewRoles.CustomCosmetics.CosmeticsPlayer;
 using SuperNewRoles.Modules;
 
 namespace SuperNewRoles.Patches;
@@ -14,6 +15,11 @@ public static class LobbyBehaviourPatch
     [HarmonyPostfix]
     public static void FixedUpdatePostfix(LobbyBehaviour __instance)
     {
+        var player = PlayerControl.LocalPlayer;
+        var outfit = player != null ? player.Data?.DefaultOutfit : null;
+        if (outfit != null && CustomCosmeticsLayers.Exists(player.cosmetics, out var layer))
+            layer.SetMaterialColor(outfit.ColorId);
+
         if (--_frame > 0)
             return;
 

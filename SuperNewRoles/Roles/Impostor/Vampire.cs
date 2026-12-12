@@ -97,6 +97,15 @@ public record VampireData(bool vampireInvisibleOnAdmin, bool vampireCannotFixSab
 public class VampireAbility : AbilityBase
 {
     private VampireDependentAbility dependent;
+    internal VampireDependentAbility Dependent => dependent;
+
+    internal void SetDependent(VampireDependentAbility next)
+    {
+        if (dependent?.vampire == this)
+            dependent.SetVampire(null);
+        dependent = next;
+        dependent?.SetVampire(this);
+    }
     private CustomSidekickButtonAbility sidekickButtonAbility;
     internal CustomSidekickButtonAbility SidekickAbility => sidekickButtonAbility;
     private bool IsSHR => ModeManager.IsMode(ModeId.SuperHostRoles);
@@ -237,9 +246,7 @@ public class VampireAbility : AbilityBase
     [CustomRPC]
     public void RpcSetDependent(ExPlayerControl player)
     {
-        dependent = player.GetAbility<VampireDependentAbility>();
-        if (dependent == null) return;
-        dependent.SetVampire(this);
+        SetDependent(player.GetAbility<VampireDependentAbility>());
         this.created = true;
         if (IsSHR && AmongUsClient.Instance.AmHost)
         {

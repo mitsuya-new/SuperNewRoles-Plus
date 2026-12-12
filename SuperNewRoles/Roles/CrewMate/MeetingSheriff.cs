@@ -286,6 +286,10 @@ public class MeetingSheriffAbility : CustomMeetingButtonBase, IAbilityCount
         ExPlayerControl expKiller = killer;
         var abilityData = expKiller.GetAbility<MeetingSheriffAbility>().MeetingSheriffAbilityData;
 
+        if (isMurdering && SchrodingersCatAbility.TryObserve(expKiller, target, inMeeting: true, out _))
+            isMurdering = false;
+        if (!isMurdering && !isSuicide) return;
+
         if (isMurdering) // 殺害処理
         {
             Mode.SHRGuesserCommands.SendVanillaShot(killer, target);

@@ -93,8 +93,7 @@ public abstract class CustomButtonBase : AbilityBase
         if (player == null || player.inVent || HudManager.Instance.IsIntroDisplayed)
             return false;
 
-        bool isTraversing = player.onLadder || player.inMovingPlat ||
-            ShipStatus.Instance?.TryCast<FungleShipStatus>()?.Zipline?.playerIdHands.ContainsKey(player.PlayerId) == true;
+        bool isTraversing = player.onLadder || player.inMovingPlat;
         return isTraversing ? GameSettingOptions.DecreaseAbilityCooldownDuringTraversal : player.moveable;
     }
 
@@ -378,7 +377,11 @@ public abstract class CustomButtonBase : AbilityBase
     public override void DetachToLocalPlayer()
     {
         base.DetachToLocalPlayer();
-        GameObject.Destroy(actionButton.gameObject);
+        if (actionButton != null)
+        {
+            SetActive(false);
+            GameObject.Destroy(actionButton.gameObject);
+        }
     }
     public void SetInitialCooldown()
     {

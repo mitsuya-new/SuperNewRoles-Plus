@@ -8,6 +8,7 @@ using SuperNewRoles.Modules;
 using SuperNewRoles.Mode;
 using SuperNewRoles.Roles.Ability;
 using SuperNewRoles.Roles.Ability.CustomButton;
+using SuperNewRoles.Roles.Impostor;
 using UnityEngine;
 
 namespace SuperNewRoles.Roles.Neutral;
@@ -34,111 +35,141 @@ class Moira : RoleBase<Moira>
 
     [CustomOptionBool("MoiraSwapVoteCount", true)]
     public static bool MoiraSwapVoteCount;
+
+    [CustomOptionBool(nameof(MoiraDisallowRepeatTargets), false)]
+    public static bool MoiraDisallowRepeatTargets;
 }
 
 public class MoiraMeetingAbility : CustomMeetingButtonBase, IAbilityCount
 {
     private const float LimitTextScale = 0.5f;
-    private static readonly Color SelectedColor = new(0.6f, 0.6f, 0.6f, 1f);
-
     private ExPlayerControl firstTarget;
-    private GameObject selectedButton;
-    private Color? defaultButtonColor;
     private TMPro.TextMeshPro limitText;
-    private bool usedThisMeeting;
-    private bool announcedThisMeeting;
-    private bool lastMeetingDead;
-    private List<(byte, byte)> swapData;
-    private readonly HashSet<int> appliedSHRSwaps = new();
-    internal bool CanBeginSHR => Player.IsAlive() && HasCount && !usedThisMeeting;
-    internal bool CanUseSHR => CanBeginSHR && MeetingHud.Instance != null
-        && MeetingHud.Instance.state is MeetingHud.MeetingStates.Discussion or MeetingHud.MeetingStates.NotVoted or MeetingHud.MeetingStates.Voted;
+    private (byte First, byte Second)? pendingSwap;
+    private static readonly List<(MoiraMeetingAbility Owner, byte First, byte Second)> lockedSwaps = new();
+    private long confirmedAt;
+    private bool selectionLocked;
+    internal bool CanBeginSHR => Player.IsAlive() && HasCount && pendingSwap == null && !selectionLocked;
+    internal bool CanUseSHR => CanBeginSHR && MeetingHud.Instance != null && IsSelectionPhase(MeetingHud.Instance.state);
+    internal bool TryUseSHR(ExPlayerControl first, ExPlayerControl second)
+    {
+        if (AmongUsClient.Instance?.AmHost != true || !CanUseSHR || first == second || !IsEligibleTarget(first) || !IsEligibleTarget(second)) return false;
+        RpcUsedMoira(MeetingStartEvent.MeetingCount, first, second);
+        return pendingSwap != null;
+    }
+    private static readonly List<(MoiraMeetingAbility Owner, byte First, byte Second)> swapHistory = new();
+    private static readonly Dictionary<byte, ExPlayerControl.MoiraRoleState> disconnectedRoles = new();
+    internal static IEnumerable<PromoteOnParentDeathAbility> SavedPromotionAbilities =>
+        disconnectedRoles.Values.SelectMany(state => state.PromotionAbilities);
+    private static int? lockedMeeting;
+    private static int? votingResultMeeting;
+    private static readonly HashSet<byte> rollbackTargets = new();
+
+    internal static void ResetSwapHistory()
+    {
+        swapHistory.Clear();
+        lockedSwaps.Clear();
+        lockedMeeting = null;
+        votingResultMeeting = null;
+        rollbackTargets.Clear();
+        disconnectedRoles.Clear();
+    }
+
+    internal static void PreserveDisconnectedRole(ExPlayerControl player)
+    {
+        if (disconnectedRoles.ContainsKey(player.PlayerId)) return;
+        if (NeedsDisconnectedRole(player.PlayerId) ||
+            (!AmongUsClient.Instance.AmHost && MeetingHud.Instance != null &&
+             lockedMeeting != MeetingStartEvent.MeetingCount && MeetingAbilities().Any()))
+            disconnectedRoles[player.PlayerId] = new ExPlayerControl.MoiraRoleState(player);
+    }
+
+    private static bool NeedsDisconnectedRole(byte id)
+        => HasSwapHistory(id) ||
+            lockedSwaps.Any(pair => pair.First == id || pair.Second == id);
+
+    private static bool HasSwapHistory(byte id)
+        => swapHistory.Any(pair => pair.First == id || pair.Second == id);
+    private readonly HashSet<byte> usedTargets = new();
+
+    internal static bool IsAwaitingParentTransfer(AbilityParentRole owner)
+        => IsAwaitingParentTransfer(state => state.OwnsPromotion(owner));
+
+    internal static bool IsAwaitingParentTransfer(ShermansServantAbility servant)
+        => IsAwaitingParentTransfer(state => state.OwnsServant(servant));
+
+    private static bool IsAwaitingParentTransfer(Func<ExPlayerControl.MoiraRoleState, bool> ownsChild)
+    {
+        int meeting = MeetingStartEvent.MeetingCount;
+        foreach (var (id, state) in disconnectedRoles)
+        {
+            if (!ownsChild(state)) continue;
+            if (rollbackTargets.Contains(id) || lockedSwaps.Any(pair => pair.First == id || pair.Second == id))
+                return true;
+            if (MeetingHud.Instance == null || state.CapturedMeeting != meeting) continue;
+            if (!AmongUsClient.Instance.AmHost && lockedMeeting != meeting)
+                return true;
+            if (votingResultMeeting != meeting && HasSwapHistory(id))
+                return true;
+        }
+        return false;
+    }
 
     public MoiraMeetingAbility(int maxUses)
     {
         Count = maxUses;
-        swapData = new();
     }
 
     public override Sprite Sprite => AssetManager.GetAsset<Sprite>("MoiraButton.png");
     public override bool HasButtonLocalPlayer => false;
+    internal bool IsPubliclyRevealed => Player.IsAlive() && !HasCount && !lockedSwaps.Any(pair => pair.Owner == this);
 
     public override bool CheckHasButton(ExPlayerControl player)
     {
-        return ExPlayerControl.LocalPlayer.IsAlive()
-            && player.IsAlive()
-            && player.PlayerId != ExPlayerControl.LocalPlayer.PlayerId
+        return Player.IsAlive()
+            && IsEligibleTarget(player)
+            && player != firstTarget
             && HasCount
-            && !usedThisMeeting;
+            && pendingSwap == null
+            && !selectionLocked;
     }
 
-    public override void AttachToLocalPlayer()
+    private bool IsEligibleTarget(ExPlayerControl player)
     {
-        base.AttachToLocalPlayer();
-        lastMeetingDead = ExPlayerControl.LocalPlayer.IsDead();
-        if (!ModeManager.IsMode(ModeId.SuperHostRoles))
-        {
-            SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
-            SubscribeWithAbility(MeetingHudCalculateVotesOnPlayerOnlyHostEvent.Instance, OnCalculateVotes);
-        }
+        return player != null && player != Player && player.IsAlive() && !player.Data.Disconnected &&
+            (!Moira.MoiraDisallowRepeatTargets || !usedTargets.Contains(player.PlayerId));
     }
 
     public override void AttachToAlls()
     {
         base.AttachToAlls();
-        SubscribeWithAbility(VotingCompleteEvent.Instance, OnVotingComplete);
-        SubscribeWithAbility(NameTextUpdateEvent.Instance, OnNameTextUpdate);
         SubscribeWithAbility(MeetingStartEvent.Instance, OnMeetingStartAll);
         SubscribeWithAbility(DisconnectEvent.Instance, OnDisconnect);
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
-        {
-            lastMeetingDead = Player.IsDead();
-            SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
-            SubscribeWithAbility(MeetingHudCalculateVotesOnPlayerOnlyHostEvent.Instance, OnCalculateVotes);
-            if (!Player.AmOwner) SubscribeWithAbility(MeetingCloseEvent.Instance, _ => OnMeetingClose());
-        }
-    }
-
-    private void OnNameTextUpdate(NameTextUpdateEventData data)
-    {
-        if (data.Player != Player) return;
-        if (data.Player.IsDead()) return;
-        // 使い切ってないとダメ
-        if (HasCount) return;
-        data.Player.cosmetics.nameText.text = ModHelpers.Cs(Moira.Instance.RoleColor, data.Player.cosmetics.nameText.text);
-        if (data.Player.VoteArea != null)
-            data.Player.VoteArea.NameText.text = ModHelpers.Cs(Moira.Instance.RoleColor, data.Player.VoteArea.NameText.text);
-    }
-
-    private void OnWrapUp(WrapUpEventData data)
-    {
-        bool isDead = Player.IsDead() || data.exiled?.PlayerId == Player.PlayerId;
-        if (!lastMeetingDead && isDead)
-        {
-            // 死んだでリセットする時
-            RpcResetMoira();
-        }
-        // 生き返りの場合を想定して毎回設定し直す
-        lastMeetingDead = isDead;
     }
 
     public override bool CheckIsAvailable(ExPlayerControl player)
     {
-        return HasCount && !usedThisMeeting && player.IsAlive();
+        return CheckHasButton(player);
     }
 
     public override void OnMeetingStart()
     {
-        usedThisMeeting = false;
-        ClearSelection();
+        ResetMeetingSelection();
         RefreshLimitText();
     }
 
     private void OnMeetingStartAll(MeetingStartEventData data)
     {
-        usedThisMeeting = false;
-        announcedThisMeeting = false;
-        ClearSelection();
+        ResetMeetingSelection();
+    }
+
+    private void ResetMeetingSelection()
+    {
+        pendingSwap = null;
+        selectionLocked = false;
+        firstTarget = null;
+        if (Moira.MoiraDisallowRepeatTargets && ExPlayerControl.ExPlayerControls.Count(IsEligibleTarget) <= 1)
+            usedTargets.Clear();
     }
 
     private void OnDisconnect(DisconnectEventData data)
@@ -147,23 +178,16 @@ public class MoiraMeetingAbility : CustomMeetingButtonBase, IAbilityCount
 
         byte disconnectedPlayerId = data.disconnectedPlayer.PlayerId;
         if (firstTarget?.PlayerId == disconnectedPlayerId)
-            ClearSelection();
-
-        for (int i = swapData.Count - 1; i >= 0; i--)
-            if (swapData[i].Item1 == disconnectedPlayerId || swapData[i].Item2 == disconnectedPlayerId)
-            {
-                swapData.RemoveAt(i);
-                var remaining = SHRMoiraVotes.RemapAppliedAfterRemoval(appliedSHRSwaps, i);
-                appliedSHRSwaps.Clear();
-                appliedSHRSwaps.UnionWith(remaining);
-            }
+            firstTarget = null;
+        if (pendingSwap is { } pair && (pair.First == disconnectedPlayerId || pair.Second == disconnectedPlayerId))
+            pendingSwap = null;
     }
 
     public override void OnMeetingUpdate()
     {
         if (ExPlayerControl.LocalPlayer.IsDead())
         {
-            ClearSelection();
+            firstTarget = null;
             DestroyLimitText();
         }
         else
@@ -176,186 +200,332 @@ public class MoiraMeetingAbility : CustomMeetingButtonBase, IAbilityCount
 
     public override void OnMeetingClose()
     {
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost != true)
-        {
-            ClearSelection();
-            DestroyLimitText();
-            return;
-        }
-        if (!lastMeetingDead && Player.IsDead())
-        {
-        }
-        else if (usedThisMeeting)
-        {
-            RpcSwapMoira();
-        }
-        ClearSelection();
+        firstTarget = null;
         DestroyLimitText();
     }
 
-    [CustomRPC]
-    public void RpcResetMoira()
+    private static IEnumerable<MoiraMeetingAbility> MeetingAbilities()
+        => ExPlayerControl.ExPlayerControls.OrderBy(player => player.PlayerId)
+            .Select(player => player.GetAbility<MoiraMeetingAbility>())
+            .Where(ability => ability != null);
+
+    private bool CanResolveSwap((byte First, byte Second) pair)
+        => Player.IsAlive() && IsEligibleTarget(ExPlayerControl.ById(pair.First)) &&
+            IsEligibleTarget(ExPlayerControl.ById(pair.Second));
+
+    internal static void LockSelections()
     {
-        for (int i = swapData.Count - 1; i >= 0; i--)
+        if (!AmongUsClient.Instance.AmHost || lockedMeeting == MeetingStartEvent.MeetingCount) return;
+
+        var abilities = MeetingAbilities().Where(ability => !ability.selectionLocked)
+            .OrderBy(ability => ability.confirmedAt).ThenBy(ability => ability.Player.PlayerId).ToArray();
+
+        var selections = new List<byte>();
+        foreach (var ability in abilities)
         {
-            if (ModeManager.IsMode(ModeId.SuperHostRoles) && !appliedSHRSwaps.Contains(i)) continue;
-            var data = swapData[i];
-            var player1 = ExPlayerControl.ById(data.Item1);
-            var player2 = ExPlayerControl.ById(data.Item2);
-            if (player1 == null || player2 == null) continue;
-
-            player1.ReverseRole(player2);
-            player1.ReverseTask(player2);
-
-            RoleTypes player1Role = player1.Data.Role.Role;
-            RoleTypes player2Role = player2.Data.Role.Role;
-
-            var player1TargetRole = AdjustRoleForTarget(player2Role, player2, player1);
-            var player2TargetRole = AdjustRoleForTarget(player1Role, player1, player2);
-
-            RoleManager.Instance.SetRole(player1.Player, player1TargetRole);
-            RoleManager.Instance.SetRole(player2.Player, player2TargetRole);
-            SHRRoleAssignment.RefreshChangedRole(player1);
-            SHRRoleAssignment.RefreshChangedRole(player2);
-            SHRRoleTypeUpdater.RequestUpdate(player1);
-            SHRRoleTypeUpdater.RequestUpdate(player2);
+            if (ability.pendingSwap is not { } pair || !ability.CanResolveSwap(pair)) continue;
+            selections.Add(ability.Player.PlayerId);
+            selections.Add(pair.First);
+            selections.Add(pair.Second);
         }
-        swapData.Clear();
-        appliedSHRSwaps.Clear();
-        NameText.UpdateAllNameInfo();
+        RpcLockSelections(MeetingStartEvent.MeetingCount, selections);
     }
 
     [CustomRPC]
-    public void RpcSwapMoira()
+    private static void RpcLockSelections(int meetingCount, List<byte> selections)
     {
-        if (swapData.Count == 0) return;
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && appliedSHRSwaps.Contains(swapData.Count - 1)) return;
+        if (meetingCount != MeetingStartEvent.MeetingCount || lockedMeeting == meetingCount || MeetingHud.Instance == null) return;
 
-        var data = swapData.Last();
-
-        var player1 = ExPlayerControl.ById(data.Item1);
-        var player2 = ExPlayerControl.ById(data.Item2);
-        if (player1 == null || player2 == null)
+        lockedMeeting = meetingCount;
+        lockedSwaps.Clear();
+        foreach (var ability in MeetingAbilities())
         {
-            swapData.RemoveAt(swapData.Count - 1);
+            ability.selectionLocked = true;
+            ability.pendingSwap = null;
+        }
+
+        for (int i = 0; i + 2 < selections.Count; i += 3)
+        {
+            var ability = ExPlayerControl.ById(selections[i])?.GetAbility<MoiraMeetingAbility>();
+            lockedSwaps.Add((ability, selections[i + 1], selections[i + 2]));
+        }
+        foreach (var id in disconnectedRoles.Keys.Where(id => !NeedsDisconnectedRole(id)).ToArray())
+            disconnectedRoles.Remove(id);
+    }
+
+    internal static byte GetVoteTarget(byte target)
+    {
+        if (!Moira.MoiraSwapVoteCount) return target;
+
+        foreach (var pair in lockedSwaps)
+        {
+            if (target == pair.First)
+                target = pair.Second;
+            else if (target == pair.Second)
+                target = pair.First;
+        }
+        return target;
+    }
+
+    internal static void ResolveVoting(MeetingHud meeting, NetworkedPlayerInfo exiled)
+    {
+        votingResultMeeting = MeetingStartEvent.MeetingCount;
+        rollbackTargets.Clear();
+        var owner = exiled == null ? null : ExPlayerControl.ById(exiled.PlayerId)?.GetAbility<MoiraMeetingAbility>();
+        if (owner != null)
+        {
+            var history = swapHistory.Concat(lockedSwaps).ToList();
+            for (int i = history.Count - 1; i >= 0; i--)
+            {
+                if (history[i].Owner != owner) continue;
+                var (first, second) = GetRollbackTargets(history, i);
+                rollbackTargets.Add(first);
+                rollbackTargets.Add(second);
+                history.RemoveAt(i);
+            }
+        }
+        if (lockedSwaps.Count == 0) return;
+        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
+            foreach (var pair in lockedSwaps)
+                SHRMoiraVotes.AnnounceSwap(ExPlayerControl.ById(pair.First), ExPlayerControl.ById(pair.Second));
+
+        var areas = meeting.playerStates.Where(area => area != null).ToDictionary(area => (byte)area.PlayerId);
+        var destinations = areas.ToDictionary(entry => entry.Key, entry => entry.Value.transform.localPosition);
+        foreach (var pair in lockedSwaps)
+        {
+            if (!destinations.ContainsKey(pair.First) || !destinations.ContainsKey(pair.Second))
+                continue;
+
+            (destinations[pair.First], destinations[pair.Second]) = (destinations[pair.Second], destinations[pair.First]);
+        }
+
+        foreach (var (id, destination) in destinations)
+        {
+            var area = areas[id];
+            var banner = area.transform;
+            var start = banner.localPosition;
+            if (start == destination) continue;
+
+            if (Moira.MoiraSwapVoteCount && area.TryGetComponent<VoteSpreader>(out var spreader) &&
+                spreader.Votes != null && spreader.Votes.Count > 0)
+                AnchorVotes(spreader, banner, destination);
+
+            meeting.StartCoroutine(Effects.Slide3D(banner, start, destination, 1.5f));
+        }
+    }
+
+    private static void AnchorVotes(VoteSpreader spreader, Transform banner, Vector3 destination)
+    {
+        var anchor = new GameObject("MoiraVotes") { layer = banner.gameObject.layer };
+        anchor.transform.SetParent(banner.parent, false);
+        anchor.transform.localPosition = destination;
+        anchor.transform.localRotation = banner.localRotation;
+        anchor.transform.localScale = banner.localScale;
+        var layout = anchor.AddComponent<VoteSpreader>();
+        layout.Votes = spreader.Votes;
+        layout.VoteRange = spreader.VoteRange;
+        layout.maxVotesBeforeSmoosh = spreader.maxVotesBeforeSmoosh;
+        layout.CounterY = spreader.CounterY;
+        layout.adjustRate = spreader.adjustRate;
+        spreader.enabled = false;
+        foreach (var vote in layout.Votes)
+        {
+            if (vote != null)
+                vote.transform.SetParent(anchor.transform, false);
+        }
+    }
+
+    internal static void ApplyWrapUp(NetworkedPlayerInfo exiled)
+    {
+        var exiledMoira = exiled == null ? null : ExPlayerControl.ById(exiled.PlayerId)?.GetAbility<MoiraMeetingAbility>();
+        var pendingRoles = new Dictionary<byte, SwapRoleState>();
+        var separatedDependents = new HashSet<AbilityBase>();
+        foreach (var pair in lockedSwaps)
+        {
+            if (!ApplySwap(pair.First, pair.Second, pendingRoles, separatedDependents)) continue;
+
+            swapHistory.Add(pair);
+            var ability = pair.Owner;
+            if (ability == null) continue;
+            ability.usedTargets.Add(pair.First);
+            ability.usedTargets.Add(pair.Second);
+            ability.Count--;
+        }
+        lockedSwaps.Clear();
+
+        if (exiledMoira != null)
+        {
+            for (int i = swapHistory.Count - 1; i >= 0; i--)
+            {
+                var swap = swapHistory[i];
+                if (swap.Owner != exiledMoira) continue;
+                var (first, second) = GetRollbackTargets(swapHistory, i);
+                if (ApplySwap(first, second, pendingRoles, separatedDependents))
+                    swapHistory.RemoveAt(i);
+            }
+        }
+
+        rollbackTargets.Clear();
+        if (pendingRoles.Count == 0) return;
+        foreach (var (id, state) in pendingRoles)
+            state.Apply(ExPlayerControl.ById(id));
+        var movedPlayers = pendingRoles.Keys.ToHashSet();
+        ResolveDependentDeaths(movedPlayers, separatedDependents);
+        NameText.UpdateAllNameInfo();
+    }
+
+    private static byte MoveThroughSwap(byte id, byte first, byte second)
+        => id == first ? second : id == second ? first : id;
+
+    private static (byte, byte) GetRollbackTargets(List<(MoiraMeetingAbility Owner, byte First, byte Second)> history, int index)
+    {
+        var (_, first, second) = history[index];
+        for (int j = index + 1; j < history.Count; j++)
+        {
+            var later = history[j];
+            first = MoveThroughSwap(first, later.First, later.Second);
+            second = MoveThroughSwap(second, later.First, later.Second);
+        }
+        return (first, second);
+    }
+
+    private static bool ApplySwap(byte first, byte second, Dictionary<byte, SwapRoleState> pendingRoles,
+        HashSet<AbilityBase> separatedDependents)
+    {
+        bool firstLeft = disconnectedRoles.TryGetValue(first, out var firstState);
+        bool secondLeft = disconnectedRoles.TryGetValue(second, out var secondState);
+        if (!firstLeft && !secondLeft) return SwapRoles((first, second), pendingRoles);
+        if (firstLeft && secondLeft)
+        {
+            disconnectedRoles[first] = secondState;
+            disconnectedRoles[second] = firstState;
+            return true;
+        }
+        byte liveId = firstLeft ? second : first;
+        var player = ExPlayerControl.ById(liveId);
+        if (player?.Player == null) return false;
+        var outgoing = new ExPlayerControl.MoiraRoleState(player, GetPendingRole(player, pendingRoles));
+        outgoing.DetachForTransfer(player, separatedDependents);
+        disconnectedRoles[firstLeft ? first : second] = outgoing;
+        (firstLeft ? firstState : secondState).Restore(player);
+        pendingRoles[liveId] = (firstLeft ? firstState : secondState).SwapState;
+        return true;
+    }
+
+    private static bool SwapRoles((byte First, byte Second) pair, Dictionary<byte, SwapRoleState> pendingRoles)
+    {
+        var first = ExPlayerControl.ById(pair.First);
+        var second = ExPlayerControl.ById(pair.Second);
+        if (first?.Player == null || second?.Player == null || first.Data.Disconnected || second.Data.Disconnected)
+            return false;
+
+        var firstState = GetPendingRole(first, pendingRoles);
+        pendingRoles[first.PlayerId] = GetPendingRole(second, pendingRoles);
+        pendingRoles[second.PlayerId] = firstState;
+        first.ReverseRole(second, preserveRoleState: true);
+        first.ReverseTask(second);
+        return true;
+    }
+
+    private static SwapRoleState GetPendingRole(ExPlayerControl player, Dictionary<byte, SwapRoleState> pendingRoles)
+        => pendingRoles.TryGetValue(player.PlayerId, out var state) ? state : new SwapRoleState(player);
+
+    internal readonly record struct SwapRoleState(RoleTypes Alive, RoleTypes Ghost, GhostRoleId CustomGhost)
+    {
+        internal SwapRoleState(ExPlayerControl player) : this(GetAliveRole(player),
+            RoleManager.IsGhostRole(player.Data.Role.Role) ? player.Data.Role.Role : player.Data.Role.DefaultGhostRole,
+            player.GhostRole) { }
+
+        internal void Apply(ExPlayerControl player)
+        {
+            SetVanillaRole(player, Alive, Ghost);
+            GhostAssignRole.RestoreAfterMoiraSwap(player, CustomGhost);
+        }
+    }
+
+    internal static RoleTypes GetAliveRole(ExPlayerControl player)
+    {
+        if (!RoleManager.IsGhostRole(player.Data.Role.Role)) return player.Data.Role.Role;
+        var previous = player.Data.RoleWhenAlive;
+        if (previous.HasValue && !RoleManager.IsGhostRole(previous.Value)) return previous.Value;
+        return player.Data.Role.IsImpostor ? RoleTypes.Impostor : RoleTypes.Crewmate;
+    }
+
+    internal static void SetVanillaRole(ExPlayerControl player, RoleTypes aliveRole, RoleTypes ghostRole)
+    {
+        if (ModeManager.IsMode(ModeId.SuperHostRoles))
+        {
+            SHRSpawnPositionGuard.Capture(player, "moira role change");
+            aliveRole = player.roleBase.AssignedTeam == AssignedTeamType.Impostor || SHRCatSupport.IsImpostorTeam(player)
+                ? RoleTypes.Impostor : RoleTypes.Crewmate;
+            ghostRole = aliveRole == RoleTypes.Impostor ? RoleTypes.ImpostorGhost : RoleTypes.CrewmateGhost;
+        }
+        RoleTypes role = player.IsDead() ? ghostRole : aliveRole;
+        if (player.Data.Role.Role != role)
+            RoleManager.Instance.SetRole(player.Player, role);
+        player.Data.RoleWhenAlive = new Il2CppSystem.Nullable<RoleTypes>(aliveRole);
+        SHRRoleAssignment.RefreshChangedRole(player);
+    }
+
+    private static void ResolveDependentDeaths(HashSet<byte> movedPlayers, HashSet<AbilityBase> separatedDependents)
+    {
+        var player = ExPlayerControl.LocalPlayer;
+        if (player == null || !player.IsAlive()) return;
+
+        var servant = player.GetAbility<ShermansServantAbility>();
+        var dependent = player.GetAbility<VampireDependentAbility>();
+        if (dependent != null && dependent.vampire == null &&
+            (separatedDependents.Contains(dependent) || (movedPlayers.Contains(player.PlayerId) &&
+             disconnectedRoles.Values.Any(state => state.OwnsDependent(dependent)))))
+        {
+            player.RpcCustomDeath(CustomDeathType.Exile);
             return;
         }
-        if (ModeManager.IsMode(ModeId.SuperHostRoles)) appliedSHRSwaps.Add(swapData.Count - 1);
-
-        player1.ReverseRole(player2);
-        player1.ReverseTask(player2);
-
-        RoleTypes player1Role = player1.Data.Role.Role;
-        RoleTypes player2Role = player2.Data.Role.Role;
-
-        var player1TargetRole = AdjustRoleForTarget(player2Role, player2, player1);
-        var player2TargetRole = AdjustRoleForTarget(player1Role, player1, player2);
-
-        RoleManager.Instance.SetRole(player1.Player, player1TargetRole);
-        RoleManager.Instance.SetRole(player2.Player, player2TargetRole);
-        SHRRoleAssignment.RefreshChangedRole(player1);
-        SHRRoleAssignment.RefreshChangedRole(player2);
-        SHRRoleTypeUpdater.RequestUpdate(player1);
-        SHRRoleTypeUpdater.RequestUpdate(player2);
-        NameText.UpdateAllNameInfo();
-    }
-
-    private void OnCalculateVotes(MeetingHudCalculateVotesOnPlayerOnlyHostEventData data)
-    {
-        if (!Moira.MoiraSwapVoteCount) return;
-        if (!AmongUsClient.Instance.AmHost) return;
-        if (!usedThisMeeting) return;
-        if (swapData.Count == 0) return;
-
-        var current = swapData[^1];
-        if (current.Item1 == byte.MaxValue || current.Item2 == byte.MaxValue) return;
-
-        if (data.Target == current.Item1)
+        if (servant != null && servant.TransformParent == null &&
+            (separatedDependents.Contains(servant) || movedPlayers.Contains(player.PlayerId)))
         {
-            data.Target = current.Item2;
+            player.RpcCustomDeath(CustomDeathType.Exile);
+            return;
         }
-        else if (data.Target == current.Item2)
-        {
-            data.Target = current.Item1;
-        }
-    }
-
-    private void OnVotingComplete(VotingCompleteEventData data)
-    {
-        if (!usedThisMeeting) return;
-        if (swapData.Count == 0) return;
-        if (MeetingHud.Instance == null) return;
-
-        var last = swapData[^1];
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true && !announcedThisMeeting)
-        {
-            announcedThisMeeting = true;
-            SHRMoiraVotes.AnnounceSwap(ExPlayerControl.ById(last.Item1), ExPlayerControl.ById(last.Item2));
-        }
-        PlayerVoteArea swapped1 = null;
-        PlayerVoteArea swapped2 = null;
-        foreach (PlayerVoteArea playerVoteArea in MeetingHud.Instance.playerStates)
-        {
-            if (playerVoteArea.PlayerId == last.Item1) swapped1 = playerVoteArea;
-            if (playerVoteArea.PlayerId == last.Item2) swapped2 = playerVoteArea;
-        }
-        if (swapped1 != null && swapped2 != null)
-        {
-            MeetingHud.Instance.StartCoroutine(Effects.Slide3D(swapped1.transform, swapped1.transform.localPosition, swapped2.transform.localPosition, 1.5f));
-            MeetingHud.Instance.StartCoroutine(Effects.Slide3D(swapped2.transform, swapped2.transform.localPosition, swapped1.transform.localPosition, 1.5f));
-        }
+        ExPlayerControl parent = dependent?.vampire?.Player ?? servant?.TransformParent;
+        if (parent != null && parent.IsDead() &&
+            (movedPlayers.Contains(player.PlayerId) || movedPlayers.Contains(parent.PlayerId)))
+            player.RpcCustomDeath(CustomDeathType.Exile);
     }
 
     public override void OnClick(ExPlayerControl exPlayer, GameObject button)
     {
-        var meetingHud = MeetingHud.Instance;
-        if (meetingHud == null) return;
-        if (!(meetingHud.state == MeetingHud.MeetingStates.Voted ||
-              meetingHud.state == MeetingHud.MeetingStates.NotVoted ||
-              meetingHud.state == MeetingHud.MeetingStates.Discussion))
-        {
-            return;
-        }
-        if (exPlayer.IsDead() || !HasCount || usedThisMeeting) return;
+        var meeting = MeetingHud.Instance;
+        if (meeting == null || !IsSelectionPhase(meeting.state) || !CheckHasButton(exPlayer)) return;
 
-        if (firstTarget == null)
+        if (!IsEligibleTarget(firstTarget))
         {
             firstTarget = exPlayer;
-            SetSelectedButton(button);
+            button.SetActive(false);
             return;
         }
 
-        if (firstTarget.PlayerId == exPlayer.PlayerId)
-        {
-            ClearSelection();
-            return;
-        }
-
-        this.UseAbilityCount();
-
-        RpcUsedMoira(firstTarget, exPlayer);
-
-        DestroyAllButton();
-
-        ClearSelection();
-        RefreshLimitText();
+        RpcUsedMoira(MeetingStartEvent.MeetingCount, firstTarget, exPlayer);
+        firstTarget = null;
+        base.OnMeetingUpdate();
     }
 
     [CustomRPC]
-    public void RpcUsedMoira(ExPlayerControl firstTarget, ExPlayerControl exPlayer)
+    public void RpcUsedMoira(int meetingCount, ExPlayerControl first, ExPlayerControl second)
     {
-        usedThisMeeting = true;
-        swapData.Add((firstTarget.PlayerId, exPlayer.PlayerId));
+        var meeting = MeetingHud.Instance;
+        if (meeting == null || meetingCount != MeetingStartEvent.MeetingCount || !IsSelectionPhase(meeting.state) ||
+            selectionLocked || !Player.IsAlive() || !HasCount || pendingSwap != null || first == second ||
+            !IsEligibleTarget(first) || !IsEligibleTarget(second))
+            return;
+
+        pendingSwap = (first.PlayerId, second.PlayerId);
+        if (AmongUsClient.Instance.AmHost)
+            confirmedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     }
 
-    internal bool TryUseSHR(ExPlayerControl first, ExPlayerControl second)
-    {
-        if (AmongUsClient.Instance?.AmHost != true || !ModeManager.IsMode(ModeId.SuperHostRoles) || !CanUseSHR
-            || first?.Data == null || first.Data.Disconnected || second?.IsAlive() != true || first == second || first == Player || second == Player) return false;
-        this.UseAbilityCount();
-        RpcUsedMoira(first, second);
-        return true;
-    }
+    private static bool IsSelectionPhase(MeetingHud.MeetingStates state)
+        => state is MeetingHud.MeetingStates.Discussion or MeetingHud.MeetingStates.NotVoted or MeetingHud.MeetingStates.Voted;
 
     private void RefreshLimitText()
     {
@@ -380,73 +550,4 @@ public class MoiraMeetingAbility : CustomMeetingButtonBase, IAbilityCount
         GameObject.Destroy(limitText.gameObject);
         limitText = null;
     }
-
-    private void SetSelectedButton(GameObject button)
-    {
-        if (selectedButton == button) return;
-
-        ClearSelectedButton();
-
-        selectedButton = button;
-        if (selectedButton.TryGetComponent<SpriteRenderer>(out var renderer))
-        {
-            defaultButtonColor = renderer.color;
-            renderer.color = SelectedColor;
-        }
-    }
-
-    private void ClearSelectedButton()
-    {
-        if (selectedButton != null && selectedButton.TryGetComponent<SpriteRenderer>(out var renderer))
-        {
-            renderer.color = defaultButtonColor ?? Color.white;
-        }
-
-        selectedButton = null;
-        defaultButtonColor = null;
-    }
-
-    private void ClearSelection()
-    {
-        ClearSelectedButton();
-        firstTarget = null;
-    }
-
-    private RoleTypes AdjustRoleForTarget(RoleTypes incomingRole, ExPlayerControl sourcePlayer, ExPlayerControl targetPlayer)
-    {
-        if (targetPlayer != null && targetPlayer.IsAlive() && RoleManager.IsGhostRole(incomingRole))
-        {
-            return ToAliveRole(sourcePlayer);
-        }
-
-        if (targetPlayer != null && targetPlayer.IsDead() && !RoleManager.IsGhostRole(incomingRole))
-        {
-            return ToGhostRole(sourcePlayer);
-        }
-
-        return incomingRole;
-    }
-
-    private RoleTypes ToAliveRole(ExPlayerControl sourcePlayer)
-    {
-        if (sourcePlayer.Data.Role.IsImpostor)
-        {
-            return RoleTypes.Impostor;
-        }
-        return RoleTypes.Crewmate;
-    }
-
-    private RoleTypes ToGhostRole(ExPlayerControl sourcePlayer)
-    {
-        var sourceData = sourcePlayer?.Data;
-
-        if (sourceData != null)
-        {
-            return sourceData.Role.DefaultGhostRole;
-        }
-
-        // フォールバック: インポスター系はImpostorGhost、それ以外はCrewmateGhost
-        return sourcePlayer?.Data?.Role?.IsImpostor == true ? RoleTypes.ImpostorGhost : RoleTypes.CrewmateGhost;
-    }
 }
-

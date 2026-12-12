@@ -221,10 +221,13 @@ public class PusherAbility : TargetCustomButtonBase
         if (source == null || target == null)
             return;
 
+        var cat = target.GetAbility<SchrodingersCatAbility>();
+        bool wasUnobserved = cat?.CurrentTeam == SchrodingersCatTeam.SchrodingersCat;
         if (applyDeath) target.CustomDeath(CustomDeathType.Push, source: source);
         if (!target.IsDead())
         {
-            if (isLadder)
+            bool survivedByObservation = wasUnobserved && cat.CurrentTeam != SchrodingersCatTeam.SchrodingersCat;
+            if (isLadder && !survivedByObservation)
                 TeleportGuardedTargetToLadderBottom(target, targetLadder);
             return;
         }

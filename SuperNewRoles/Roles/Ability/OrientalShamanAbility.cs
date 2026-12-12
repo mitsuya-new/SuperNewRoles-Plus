@@ -40,7 +40,6 @@ public class OrientalShamanAbility : AbilityBase
     public override void AttachToAlls()
     {
         base.AttachToAlls();
-        ClearServant();
 
         // ベント能力の初期化
         _ventAbility = new NonAnimationVentButtonAbility(
@@ -56,7 +55,7 @@ public class OrientalShamanAbility : AbilityBase
 
         // 式神作成能力の初期化
         var servantOptions = new CustomSidekickButtonAbilityOptions(
-            canCreateSidekick: (created) => Data.canCreateServant && !created,
+            canCreateSidekick: (created) => Data.canCreateServant && !created && _servant == null,
             sidekickCooldown: () => Data.servantCooldown,
             sidekickRole: () => RoleId.ShermansServant,
             sidekickRoleVanilla: () => RoleTypes.Crewmate,
@@ -93,7 +92,8 @@ public class OrientalShamanAbility : AbilityBase
     public override void DetachToAlls()
     {
         base.DetachToAlls();
-        ClearServant();
+        if (!IsTransferringRole)
+            ClearServant();
     }
 
     public override void AttachToLocalPlayer()

@@ -50,10 +50,15 @@ public class TryKillEvent : EventTargetBase<TryKillEvent, TryKillEventData>
     {
         var data = new TryKillEventData(killer, target, true);
         Instance.Awake(data);
+        if (data.RefSuccess)
+            FinalizeTryKillEvent.Instance.Awake(data);
         target = data.RefTarget;
         return data;
     }
 }
+
+public class FinalizeTryKillEvent : EventTargetBase<FinalizeTryKillEvent, TryKillEventData> { }
+
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.RpcMurderPlayer))]
 public static class TryKillPatch
 {

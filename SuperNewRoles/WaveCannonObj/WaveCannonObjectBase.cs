@@ -42,6 +42,7 @@ public abstract class WaveCannonObjectBase
     public bool willCheckWiseman = false;
     private readonly List<ExPlayerControl> killedPlayers = new();
     private readonly HashSet<byte> countedKillTargets = new();
+    protected readonly HashSet<byte> observedCatTargets = new();
     private readonly List<ExPlayerControl> _sortedTargets = new();
     private Comparison<ExPlayerControl> _targetDistanceComparison;
     private float _sortOriginX;
@@ -137,6 +138,7 @@ public abstract class WaveCannonObjectBase
                 {
                     if (collider == null) continue;
                     if (player.IsDead()) continue;
+                    if (observedCatTargets.Contains(player.PlayerId)) continue;
                     if (player.PlayerId == ability.Player.PlayerId) continue;
                     if (!collider.IsTouching(player.Player.Collider)) continue;
                     if (player == _touchedWiseman) continue;
@@ -227,7 +229,11 @@ public abstract class WaveCannonObjectBase
         isExecutingKill = true;
         try
         {
+            var cat = target.GetAbility<SchrodingersCatAbility>();
+            bool wasUnobserved = cat?.CurrentTeam == SchrodingersCatTeam.SchrodingersCat;
             ExPlayerControl.LocalPlayer.RpcCustomDeath(target, deathType);
+            if (wasUnobserved && target.IsAlive() && cat.CurrentTeam != SchrodingersCatTeam.SchrodingersCat)
+                observedCatTargets.Add(target.PlayerId);
         }
         finally
         {

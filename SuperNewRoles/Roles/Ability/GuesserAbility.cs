@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using HarmonyLib;
 using SuperNewRoles.Events;
 using SuperNewRoles.Events.PCEvents;
+using SuperNewRoles.CustomOptions.Categories;
+using SuperNewRoles.Patches;
 using SuperNewRoles.Roles;
 
 namespace SuperNewRoles.Roles.Ability;
@@ -468,7 +470,9 @@ public class GuesserAbility : CustomMeetingButtonBase, IAbilityCount
                             dyingTarget = ExPlayerControl.LocalPlayer;
                         }
 
-                        RpcShotGuesser(PlayerControl.LocalPlayer, dyingTarget, madmateSuicide && (dyingTarget.IsMadRoles() || dyingTarget.IsFriendRoles()), PlayerControl.LocalPlayer == exPlayer);
+                        RpcShotGuesser(PlayerControl.LocalPlayer, dyingTarget,
+                            madmateSuicide && (ExPlayerControl.LocalPlayer.IsMadRoles() || ExPlayerControl.LocalPlayer.IsFriendRoles()),
+                            targetRole != rolebase.Role);
                         HideButtons = false;
                         SetActiveAllPlayerVoteArea(true);
                         UnityEngine.Object.Destroy(container.gameObject);
@@ -634,7 +638,18 @@ public class GuesserAbility : CustomMeetingButtonBase, IAbilityCount
     {
         if (killer == null || dyingTarget == null)
             return;
-        if (dyingTarget == null) return;
+        if (!isMisFire && !isSuicide &&
+            SchrodingersCatAbility.TryObserve(killer, dyingTarget, inMeeting: true, out bool killerDies))
+        {
+            if (!killerDies)
+            {
+                Events.GuesserShotEvent.Invoke(killer, dyingTarget.Player, isMisFire: false);
+                return;
+            }
+            dyingTarget = killer;
+            isMisFire = true;
+        }
+        if (dyingTarget == null || !dyingTarget.IsAlive()) return;
         Mode.SHRGuesserCommands.SendVanillaShot(killer, dyingTarget);
         dyingTarget.Player.Exiled();
 
@@ -669,7 +684,10 @@ public class GuesserAbility : CustomMeetingButtonBase, IAbilityCount
             }
             MeetingHud.Instance.ClearVote(PlayerControl.LocalPlayer.PlayerId, true);
             if (AmongUsClient.Instance.AmHost)
+            {
+                MeetingTimerSyncPatch.EnsureMinimumRemainingTime(MeetingHud.Instance, GameSettingOptions.GuesserMinimumMeetingTime);
                 MeetingHud.Instance.CheckForEndVoting();
+            }
         }
         if (FastDestroyableSingleton<HudManager>.Instance != null && killer != null)
         {

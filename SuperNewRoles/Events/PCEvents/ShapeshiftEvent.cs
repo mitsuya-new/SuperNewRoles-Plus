@@ -64,3 +64,9 @@ public static class ShapeshiftEventPatch
         ShapeshiftEvent.Invoke(__instance, targetPlayer, animate);
     }
 }
+
+[HarmonyPatch(typeof(AbilityButton), nameof(AbilityButton.SetFromSettings))]
+internal static class AbilityButtonSetFromSettingsPatch
+{
+    private static bool Prefix([HarmonyArgument(0)] AbilityButtonSettings settings) => settings != null;
+}
