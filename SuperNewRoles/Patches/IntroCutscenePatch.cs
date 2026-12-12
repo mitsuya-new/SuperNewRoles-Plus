@@ -384,7 +384,7 @@ public static class IntroCutscenePatch
             {
                 if (player.AmOwner) continue;
                 if (player.IsDead() || player.Player == null || player.cosmetics == null) continue;
-                player.Player.SetPet("");
+                player.cosmetics.SetPetVisible(false);
             }
         }
 

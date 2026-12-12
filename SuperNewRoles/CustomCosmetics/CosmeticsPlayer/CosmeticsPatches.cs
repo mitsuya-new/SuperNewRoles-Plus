@@ -768,7 +768,7 @@ public static class MushroomMixupSabotageSystem_Deteriorate
             }
             else
             {
-                player.Player.SetPet(string.Empty);
+                player.Player.cosmetics.SetPetVisible(false);
             }
         }
     }
