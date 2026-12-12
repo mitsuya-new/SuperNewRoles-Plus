@@ -23,6 +23,11 @@ public class CustomHatLayer : MonoBehaviour
     private PlayerMaterial.Properties matProperties;
 
     private bool shouldFaceLeft;
+    private bool spriteFacingLeft;
+    private bool climbing;
+    private bool frontAdaptive;
+    private bool backAdaptive;
+    private bool materialsInitialized;
 
     private const float ClimbZOffset = -0.02f;
     public SpriteAnimNodeSync spriteSyncNode;
@@ -89,13 +94,9 @@ public class CustomHatLayer : MonoBehaviour
     {
         if (DestroyableSingleton<HatManager>.InstanceExists)
         {
-            ICosmeticData hat;
-            if (hatId.StartsWith(CustomCosmeticsLoader.ModdedPrefix))
-                hat = CustomCosmeticsLoader.GetModdedHatData(hatId);
-            else
-                hat = new CosmeticDataWrapperHat(FastDestroyableSingleton<HatManager>.Instance.GetHatById(hatId));
-            Hats[CustomOutfitType.Shapeshifter] = hat;
+            Hats[CustomOutfitType.Shapeshifter] = ResolveHat(hatId);
             CurrentHatType = CustomOutfitType.Shapeshifter;
+            SetSprites(null, null);
             SetHat(color);
         }
     }
@@ -104,43 +105,58 @@ public class CustomHatLayer : MonoBehaviour
     {
         Hats[CustomOutfitType.Camouflager] = new CosmeticDataWrapperHat(FastDestroyableSingleton<HatManager>.Instance.GetHatById(HatData.EmptyId));
         CurrentHatType = CustomOutfitType.Camouflager;
-        RefreshUpdateState();
-        SetMaterialColor(colorId);
-        PopulateFromViewData();
+        SetSprites(null, null);
+        SetHat(colorId);
     }
 
-    public void FinishShapeshift(int color)
+    public void FinishShapeshift(int color, string defaultHatId = null)
     {
         CurrentHatType = CustomOutfitType.Default;
-        SetHat(color);
-        PopulateFromViewData();
+        SetSprites(null, null);
+        if (defaultHatId != null)
+            SetHat(defaultHatId, color);
+        else
+            SetHat(color);
     }
 
     public void SetHat(string hatId, int color)
     {
         if (DestroyableSingleton<HatManager>.InstanceExists)
-        {
-            ICosmeticData hat;
-            if (hatId.StartsWith(CustomCosmeticsLoader.ModdedPrefix))
-                hat = CustomCosmeticsLoader.GetModdedHatData(hatId);
-            else
-                hat = new CosmeticDataWrapperHat(FastDestroyableSingleton<HatManager>.Instance.GetHatById(hatId));
-            if (hat == null)
-                hat = new CosmeticDataWrapperHat(FastDestroyableSingleton<HatManager>.Instance.GetHatById(HatData.EmptyId));
+            SetHat(ResolveHat(hatId), color);
+    }
+
+    internal void SetDefaultHat(string hatId, int color)
+    {
+        if (!DestroyableSingleton<HatManager>.InstanceExists) return;
+
+        var hat = ResolveHat(hatId);
+        if (CurrentHatType == CustomOutfitType.Default)
             SetHat(hat, color);
+        else
+            Hats[CustomOutfitType.Default] = hat;
+    }
+
+    private static ICosmeticData ResolveHat(string hatId)
+    {
+        var manager = FastDestroyableSingleton<HatManager>.Instance;
+        if (string.IsNullOrEmpty(hatId))
+            hatId = HatData.EmptyId;
+
+        if (hatId.StartsWith(CustomCosmeticsLoader.ModdedPrefix))
+        {
+            var hat = CustomCosmeticsLoader.GetModdedHatData(hatId);
+            if (hat != null)
+                return hat;
+            hatId = HatData.EmptyId;
         }
+
+        return new CosmeticDataWrapperHat(manager.GetHatById(hatId));
     }
 
     public void SetHat(ICosmeticData hat, int color)
     {
         if (hat == null || hat != Hat)
-        {
-            if (AreRenderersReady())
-            {
-                BackLayer.sprite = null;
-                FrontLayer.sprite = null;
-            }
-        }
+            SetSprites(null, null);
         Hats[CurrentHatType] = hat;
         SetHat(color);
     }
@@ -148,8 +164,8 @@ public class CustomHatLayer : MonoBehaviour
     private void SetHat(int color)
     {
         RefreshUpdateState();
-        if (Hat == null)
-            return;
+        var hat = Hat;
+        bool hasHat = HasHat();
 
         var clayer = CustomCosmeticsLayers.ExistsOrInitialize(CosmeticLayer);
 
@@ -157,10 +173,10 @@ public class CustomHatLayer : MonoBehaviour
         switch (LayerNumber)
         {
             case 1:
-                clayer.HideBody.hat1 = CustomCosmeticHat?.Options?.HideBody ?? false;
+                clayer.HideBody.hat1 = hasHat && (CustomCosmeticHat.Options?.HideBody ?? false);
                 break;
             case 2:
-                clayer.HideBody.hat2 = CustomCosmeticHat?.Options?.HideBody ?? false;
+                clayer.HideBody.hat2 = hasHat && (CustomCosmeticHat.Options?.HideBody ?? false);
                 break;
             default:
                 throw new Exception("Invalid layer number");
@@ -170,13 +186,20 @@ public class CustomHatLayer : MonoBehaviour
         if (CosmeticLayer.currentBodySprite != null)
             CosmeticLayer.currentBodySprite.BodySprite.enabled = !(clayer.HideBody.hat1 || clayer.HideBody.hat2) && CosmeticLayer.Visible;
 
+        if (!hasHat)
+            return;
+
         SetMaterialColor(color);
-        // UnloadAsset();
-        Hat.LoadAsync(() => PopulateFromViewData());
+        hat.LoadAsync(() =>
+        {
+            if (this != null && ReferenceEquals(Hat, hat))
+                PopulateFromViewData();
+        });
     }
 
     public void SetIdleAnim(int colorId)
     {
+        climbing = false;
         if (Hat != null)
         {
             SetHat(colorId);
@@ -198,6 +221,8 @@ public class CustomHatLayer : MonoBehaviour
         FrontLayer.enabled = true;
         FrontLayer.flipX = false;
         FrontLayer.sprite = Hat.Asset;
+        climbing = false;
+        SetAdaptiveOptions(CustomCosmeticHat.Options.front, HatOptionType.None);
     }
 
     public void SetClimbAnim()
@@ -205,10 +230,20 @@ public class CustomHatLayer : MonoBehaviour
         if (!AreRenderersReady() || CustomCosmeticHat == null)
             return;
 
-        // A missing climb image must clear the idle image, including back-only hats.
-        Sprite climbSprite = CustomCosmeticHat.Climb;
+        climbing = true;
         base.transform.SetLocalZ(ClimbZOffset);
         BackLayer.enabled = false;
+        SetClimbSprite((Parent != null && Parent.flipX) || shouldFaceLeft);
+        SetAdaptiveOptions(CustomCosmeticHat.Options.climb, HatOptionType.None);
+    }
+
+    private void SetClimbSprite(bool facingLeft)
+    {
+        spriteFacingLeft = facingLeft;
+        var hat = CustomCosmeticHat;
+        Sprite climbSprite = facingLeft ? hat.ClimbLeft : null;
+        if (climbSprite == null)
+            climbSprite = hat.Climb;
         FrontLayer.sprite = climbSprite;
         FrontLayer.enabled = climbSprite != null;
     }
@@ -258,62 +293,44 @@ public class CustomHatLayer : MonoBehaviour
         CustomCosmeticHat?.SetDontUnload();
     }
 
-    private void UpdateMaterial()
+    private void UpdateMaterial(bool updateFront = true, bool updateBack = true)
     {
-        if (!AreRenderersReady() || !DestroyableSingleton<HatManager>.InstanceExists)
+        if (materialsInitialized && !updateFront && !updateBack)
             return;
+        if (!AreRenderersReady() || !DestroyableSingleton<HatManager>.InstanceExists)
+        {
+            materialsInitialized = false;
+            return;
+        }
 
-        PlayerMaterial.MaskType maskType = matProperties.MaskType;
-        if (Hat != null && Hat.PreviewCrewmateColor)
-        {
-            if (maskType == PlayerMaterial.MaskType.ComplexUI || maskType == PlayerMaterial.MaskType.ScrollingUI)
-            {
-                BackLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.MaskedPlayerMaterial;
-                FrontLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.MaskedPlayerMaterial;
-            }
-            else
-            {
-                BackLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.PlayerMaterial;
-                FrontLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.PlayerMaterial;
-            }
-        }
-        else if (maskType == PlayerMaterial.MaskType.ComplexUI || maskType == PlayerMaterial.MaskType.ScrollingUI)
-        {
-            BackLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.MaskedMaterial;
-            FrontLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.MaskedMaterial;
-        }
+        if (!materialsInitialized || updateFront)
+            ApplyMaterial(FrontLayer, frontAdaptive);
+        if (!materialsInitialized || updateBack)
+            ApplyMaterial(BackLayer, backAdaptive);
+        materialsInitialized = true;
+    }
+
+    private void ApplyMaterial(SpriteRenderer renderer, bool adaptive)
+    {
+        var manager = DestroyableSingleton<HatManager>.Instance;
+        var maskType = matProperties.MaskType;
+        bool masked = maskType is PlayerMaterial.MaskType.ComplexUI or PlayerMaterial.MaskType.ScrollingUI;
+        if (adaptive)
+            renderer.sharedMaterial = masked ? manager.MaskedPlayerMaterial : manager.PlayerMaterial;
         else
+            renderer.sharedMaterial = masked ? manager.MaskedMaterial : manager.DefaultShader;
+
+        renderer.maskInteraction = maskType switch
         {
-            BackLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.DefaultShader;
-            FrontLayer.sharedMaterial = DestroyableSingleton<HatManager>.Instance.DefaultShader;
-        }
-        switch (maskType)
-        {
-            case PlayerMaterial.MaskType.SimpleUI:
-                BackLayer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
-                FrontLayer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
-                break;
-            case PlayerMaterial.MaskType.Exile:
-                BackLayer.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
-                FrontLayer.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
-                break;
-            default:
-                BackLayer.maskInteraction = SpriteMaskInteraction.None;
-                FrontLayer.maskInteraction = SpriteMaskInteraction.None;
-                break;
-        }
-        BackLayer.material.SetInt(PlayerMaterial.MaskLayer, matProperties.MaskLayer);
-        FrontLayer.material.SetInt(PlayerMaterial.MaskLayer, matProperties.MaskLayer);
-        if (Hat != null && Hat.Asset != null && Hat.PreviewCrewmateColor)
-        {
-            PlayerMaterial.SetColors(matProperties.ColorId, BackLayer);
-            PlayerMaterial.SetColors(matProperties.ColorId, FrontLayer);
-        }
+            PlayerMaterial.MaskType.SimpleUI => SpriteMaskInteraction.VisibleInsideMask,
+            PlayerMaterial.MaskType.Exile => SpriteMaskInteraction.VisibleOutsideMask,
+            _ => SpriteMaskInteraction.None
+        };
+        renderer.material.SetInt(PlayerMaterial.MaskLayer, matProperties.MaskLayer);
+        if (adaptive)
+            PlayerMaterial.SetColors(matProperties.ColorId, renderer);
         if (matProperties.MaskLayer <= 0)
-        {
-            PlayerMaterial.SetMaskLayerBasedOnLocalPlayer(BackLayer, matProperties.IsLocalPlayer);
-            PlayerMaterial.SetMaskLayerBasedOnLocalPlayer(FrontLayer, matProperties.IsLocalPlayer);
-        }
+            PlayerMaterial.SetMaskLayerBasedOnLocalPlayer(renderer, matProperties.IsLocalPlayer);
     }
 
     private void PopulateFromViewData()
@@ -321,39 +338,63 @@ public class CustomHatLayer : MonoBehaviour
         if (!AreRenderersReady())
             return;
 
-        UpdateMaterial();
-        if (Hat == null) return;
-        if (CustomCosmeticHat == null) return;
+        if (!HasHat()) return;
+        if (climbing)
+        {
+            SetClimbAnim();
+            return;
+        }
 
         SpriteAnimNodeSync spriteAnimNodeSync = spriteSyncNode ?? GetComponent<SpriteAnimNodeSync>();
         if ((bool)spriteAnimNodeSync)
         {
             spriteAnimNodeSync.NodeId = !CustomCosmeticHat.Options.front.HasFlag(HatOptionType.Bounce) ? 1 : 0;
         }
-        if (!CustomCosmeticHat.Options.front.HasFlag(HatOptionType.None))
+        SetIdleSprites((Parent != null && Parent.flipX) || shouldFaceLeft);
+    }
+
+    private void SetIdleSprites(bool facingLeft)
+    {
+        spriteFacingLeft = facingLeft;
+        var hat = CustomCosmeticHat;
+        var options = hat.Options;
+        bool flipFront = facingLeft && !options.flip.HasFlag(HatOptionType.None);
+        bool flipBack = facingLeft && !options.flip_back.HasFlag(HatOptionType.None);
+        var frontOption = flipFront ? options.flip : options.front;
+        var backOption = flipBack ? options.flip_back : options.back;
+        Sprite front = frontOption.HasFlag(HatOptionType.None) ? null : (flipFront ? hat.Flip : hat.Front);
+        Sprite back = backOption.HasFlag(HatOptionType.None) ? null : (flipBack ? hat.FlipBack : hat.Back);
+        if (options.behind && hat.Back == null && back == null)
         {
-            if (!CustomCosmeticHat.Options.behind || CustomCosmeticHat.Back != null)
-            {
-                FrontLayer.enabled = true;
-                FrontLayer.sprite = CustomCosmeticHat.Front;
-            }
-            else
-            {
-                FrontLayer.enabled = false;
-                BackLayer.enabled = true;
-                BackLayer.sprite = CustomCosmeticHat.Front;
-            }
+            back = front;
+            backOption = frontOption;
+            front = null;
         }
-        if (!CustomCosmeticHat.Options.back.HasFlag(HatOptionType.None) && CustomCosmeticHat.Back != null)
-        {
-            BackLayer.enabled = true;
-            BackLayer.sprite = CustomCosmeticHat.Back;
-        }
-        if (HideHat())
-        {
-            FrontLayer.enabled = false;
-            BackLayer.enabled = false;
-        }
+        SetSprites(front, back);
+        SetAdaptiveOptions(frontOption, backOption);
+    }
+
+    private void SetAdaptiveOptions(HatOptionType front, HatOptionType back)
+    {
+        bool nextFrontAdaptive = front.HasFlag(HatOptionType.Adaptive);
+        bool nextBackAdaptive = back.HasFlag(HatOptionType.Adaptive);
+        bool updateFront = frontAdaptive != nextFrontAdaptive;
+        bool updateBack = backAdaptive != nextBackAdaptive;
+        frontAdaptive = nextFrontAdaptive;
+        backAdaptive = nextBackAdaptive;
+        UpdateMaterial(updateFront, updateBack);
+    }
+
+    private void SetSprites(Sprite front, Sprite back)
+    {
+        if (!AreRenderersReady())
+            return;
+
+        bool visible = !HideHat();
+        FrontLayer.sprite = front;
+        BackLayer.sprite = back;
+        FrontLayer.enabled = visible && front != null;
+        BackLayer.enabled = visible && back != null;
     }
 
     public void UpdateBounceHatZipline()
@@ -376,7 +417,7 @@ public class CustomHatLayer : MonoBehaviour
 
     public void LateUpdate()
     {
-        if (!AreRenderersReady() || Parent == null || !HasHat() || Hat.Asset == null)
+        if (!AreRenderersReady() || Parent == null || !HasHat())
         {
             return;
         }
@@ -417,22 +458,17 @@ public class CustomHatLayer : MonoBehaviour
         FlipX = Parent.flipX;
 
         // Climb 状態でない場合、通常のハット表示を更新
-        if (FrontLayer.sprite != CustomCosmeticHat.Climb)
+        bool facingLeft = Parent.flipX || shouldFaceLeft;
+        if (!climbing)
         {
-            if (!CustomCosmeticHat.Options.front.HasFlag(HatOptionType.None) &&
-                !CustomCosmeticHat.Options.flip.HasFlag(HatOptionType.None))
-            {
-                FrontLayer.sprite = (Parent.flipX || shouldFaceLeft) ? CustomCosmeticHat.Flip : CustomCosmeticHat.Front;
-            }
-            if (!CustomCosmeticHat.Options.back.HasFlag(HatOptionType.None) &&
-                !CustomCosmeticHat.Options.flip_back.HasFlag(HatOptionType.None))
-            {
-                BackLayer.sprite = (Parent.flipX || shouldFaceLeft) ? CustomCosmeticHat.FlipBack : CustomCosmeticHat.Back;
-            }
+            if (spriteFacingLeft != facingLeft)
+                SetIdleSprites(facingLeft);
         }
         // Climb 状態の場合は、spriteSyncNode の NodeId を更新
-        else if (FrontLayer.sprite == CustomCosmeticHat.Climb || FrontLayer.sprite == CustomCosmeticHat.ClimbLeft)
+        else
         {
+            if (spriteFacingLeft != facingLeft)
+                SetClimbSprite(facingLeft);
             var syncNode = spriteSyncNode ?? GetComponent<SpriteAnimNodeSync>();
             if (syncNode != null)
             {
