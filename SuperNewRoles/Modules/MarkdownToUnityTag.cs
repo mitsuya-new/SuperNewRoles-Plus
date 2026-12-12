@@ -13,7 +13,7 @@ namespace SuperNewRoles.Modules
                 return string.Empty;
             }
 
-            string result = markdownText;
+            string result = markdownText.Replace("<modname>", UIConfig.ColorModName, StringComparison.OrdinalIgnoreCase);
 
             // Process Unix timestamp tags: <t:UNIX(:format)?>
             // <t-dynamic:...> はコロン直後が数字ではないためこの式では一致しない

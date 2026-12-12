@@ -11,7 +11,7 @@ namespace SuperNewRoles.Modules;
 /// </summary>
 public static class AnnounceCache
 {
-    private static readonly string CacheDirectory = Path.Combine(SuperNewRolesPlugin.BaseDirectory, "AnnounceCache");
+    private static readonly string CacheDirectory = Path.Combine(SuperNewRolesPlugin.BaseDirectory, "AnnounceCache", "GitHubNews");
     private static readonly string ListCacheFileName = "list_cache.json";
 
     // メモリキャッシュ
@@ -147,6 +147,9 @@ public static class AnnounceCache
     {
         if (string.IsNullOrWhiteSpace(lang) || response == null)
             return;
+
+        foreach (var item in response.Items)
+            if (item is Article article) SaveArticle(item.Id, lang, article, etag);
 
         string key = GetListKey(lang);
         var cached = new CachedArticlesList

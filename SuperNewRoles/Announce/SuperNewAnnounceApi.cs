@@ -8,373 +8,96 @@ namespace SuperNewRoles.Modules;
 public static class SuperNewAnnounceApi
 {
     public static string BaseUrl { get; set; } = SNRURLs.SuperNewAnnounceApi;
-    private const int DefaultTimeoutSeconds = 15;
+    private static string cachedSource;
+    private static ApiResult<GitHubNewsFeed> cachedResult;
+    private static DateTime refreshAt;
+    private static bool loading;
 
     public static IEnumerator GetHealthz(Action<ApiResult<HealthResponse>> callback, string etag = null)
-    {
-        if (!EnsureBaseUrl(callback))
-            yield break;
-
-        string url = BuildUrl("healthz", null);
-        yield return SendGetRequest(url, etag, ParseHealthResponse, callback);
-    }
+        => Read(_ => new HealthResponse(true), callback);
 
     public static IEnumerator GetArticle(string id, string lang, Action<ApiResult<Article>> callback, bool? fallback = null, string etag = null)
-    {
-        if (!EnsureBaseUrl(callback))
-            yield break;
-
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            callback?.Invoke(ApiResult<Article>.FromTransportError("Article id is required."));
-            yield break;
-        }
-        if (string.IsNullOrWhiteSpace(lang))
-        {
-            callback?.Invoke(ApiResult<Article>.FromTransportError("lang is required."));
-            yield break;
-        }
-
-        var query = new Dictionary<string, string>
-        {
-            { "lang", lang }
-        };
-        if (fallback.HasValue)
-            query["fallback"] = BoolToString(fallback.Value);
-
-        string url = BuildUrl($"articles/{Uri.EscapeDataString(id)}", query);
-        yield return SendGetRequest(url, etag, ParseArticle, callback);
-    }
+        => Read(feed => feed.Find(id, lang, fallback ?? true) ?? throw new ArgumentException($"News article not found: {id}"), callback);
 
     public static IEnumerator ListArticles(string lang, Action<ApiResult<ArticlesResponse>> callback, int? page = null, int? pageSize = null, bool? fallback = null, string etag = null)
-    {
-        if (!EnsureBaseUrl(callback))
-            yield break;
-
-        if (string.IsNullOrWhiteSpace(lang))
-        {
-            callback?.Invoke(ApiResult<ArticlesResponse>.FromTransportError("lang is required."));
-            yield break;
-        }
-
-        var query = new Dictionary<string, string>
-        {
-            { "lang", lang }
-        };
-        if (page.HasValue && page.Value > 0)
-            query["page"] = page.Value.ToString();
-        if (pageSize.HasValue && pageSize.Value > 0)
-            query["page_size"] = pageSize.Value.ToString();
-        if (fallback.HasValue)
-            query["fallback"] = BoolToString(fallback.Value);
-
-        string url = BuildUrl("articles", query);
-        yield return SendGetRequest(url, etag, ParseArticlesResponse, callback);
-    }
+        => Read(feed => feed.List(lang, page ?? 1, pageSize ?? 50, fallback ?? true), callback);
 
     public static IEnumerator SearchArticles(string text, string lang, Action<ApiResult<ArticlesResponse>> callback, int? page = null, int? pageSize = null, bool? fallback = null, string etag = null)
-    {
-        if (!EnsureBaseUrl(callback))
-            yield break;
-
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            callback?.Invoke(ApiResult<ArticlesResponse>.FromTransportError("text is required."));
-            yield break;
-        }
-        if (string.IsNullOrWhiteSpace(lang))
-        {
-            callback?.Invoke(ApiResult<ArticlesResponse>.FromTransportError("lang is required."));
-            yield break;
-        }
-
-        var query = new Dictionary<string, string>
-        {
-            { "text", text },
-            { "lang", lang }
-        };
-        if (page.HasValue && page.Value > 0)
-            query["page"] = page.Value.ToString();
-        if (pageSize.HasValue && pageSize.Value > 0)
-            query["page_size"] = pageSize.Value.ToString();
-        if (fallback.HasValue)
-            query["fallback"] = BoolToString(fallback.Value);
-
-        string url = BuildUrl("articles/search", query);
-        yield return SendGetRequest(url, etag, ParseArticlesResponse, callback);
-    }
+        => Read(feed => feed.List(lang, page ?? 1, pageSize ?? 50, fallback ?? true, text), callback);
 
     public static IEnumerator ListTags(string lang, Action<ApiResult<List<Tag>>> callback, string etag = null)
-    {
-        if (!EnsureBaseUrl(callback))
-            yield break;
+        => Read(_ => new List<Tag>(), callback);
 
-        if (string.IsNullOrWhiteSpace(lang))
+    private static IEnumerator Read<T>(Func<GitHubNewsFeed, T> select, Action<ApiResult<T>> callback)
+    {
+        ApiResult<GitHubNewsFeed> result = null;
+        yield return Fetch(feed => result = feed);
+        if (result == null || !result.IsSuccess)
         {
-            callback?.Invoke(ApiResult<List<Tag>>.FromTransportError("lang is required."));
+            callback?.Invoke(new ApiResult<T>(false, false, result?.StatusCode ?? 0, result?.CacheControl, result?.ETag,
+                default, result?.Error, result?.RawText, result?.TransportError ?? "Could not load news.json."));
             yield break;
         }
-
-        var query = new Dictionary<string, string>
+        T data;
+        try { data = select(result.Data); }
+        catch (Exception error)
         {
-            { "lang", lang }
-        };
-        string url = BuildUrl("tags", query);
-        yield return SendGetRequest(url, etag, ParseTagList, callback);
-    }
-
-    private static string BoolToString(bool value) => value ? "true" : "false";
-
-    private static bool EnsureBaseUrl<T>(Action<ApiResult<T>> callback)
-    {
-        if (!string.IsNullOrWhiteSpace(BaseUrl))
-            return true;
-
-        callback?.Invoke(ApiResult<T>.FromTransportError("BaseUrl is not set."));
-        return false;
-    }
-
-    private static string BuildUrl(string path, Dictionary<string, string> query)
-    {
-        string baseUrl = BaseUrl.TrimEnd('/');
-        string normalizedPath = path.TrimStart('/');
-        string url = $"{baseUrl}/{normalizedPath}";
-
-        if (query == null || query.Count == 0)
-            return url;
-
-        var parts = new List<string>(query.Count);
-        foreach (var kvp in query)
-        {
-            if (string.IsNullOrEmpty(kvp.Value))
-                continue;
-            string key = Uri.EscapeDataString(kvp.Key);
-            string value = Uri.EscapeDataString(kvp.Value);
-            parts.Add($"{key}={value}");
+            callback?.Invoke(ApiResult<T>.FromTransportError(error.Message));
+            yield break;
         }
-        if (parts.Count == 0)
-            return url;
-
-        return url + "?" + string.Join("&", parts);
+        callback?.Invoke(new ApiResult<T>(true, false, result.StatusCode, result.CacheControl, result.ETag,
+            data, null, result.RawText, null));
     }
 
-    private static IEnumerator SendGetRequest<T>(string url, string etag, Func<object, T> parseFunc, Action<ApiResult<T>> callback)
+    private static IEnumerator Fetch(Action<ApiResult<GitHubNewsFeed>> callback)
     {
-        var request = UnityWebRequest.Get(url);
-        request.timeout = DefaultTimeoutSeconds;
+        string url = BaseUrl;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps)
+        {
+            callback(ApiResult<GitHubNewsFeed>.FromTransportError("A valid HTTPS news.json URL is required."));
+            yield break;
+        }
+        while (loading) yield return null;
+        if (cachedSource == url && cachedResult != null && DateTime.UtcNow < refreshAt)
+        {
+            callback(cachedResult);
+            yield break;
+        }
+        loading = true;
+        UnityWebRequest request = null;
         try
         {
-            if (!string.IsNullOrEmpty(etag))
-                request.SetRequestHeader("If-None-Match", etag);
-
+            var previous = cachedSource == url && cachedResult?.IsSuccess == true ? cachedResult : null;
+            request = UnityWebRequest.Get(url);
+            request.timeout = 15;
+            if (!string.IsNullOrEmpty(previous?.ETag)) request.SetRequestHeader("If-None-Match", previous.ETag);
             yield return request.SendWebRequest();
-
-            bool isNotModified = request.responseCode == 304;
-            string cacheControl = request.GetResponseHeader("Cache-Control");
-            string responseEtag = request.GetResponseHeader("ETag");
-            string rawText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-
-            if (isNotModified)
+            ApiResult<GitHubNewsFeed> result;
+            if (request.responseCode == 304 && previous != null)
+                result = previous;
+            else if (request.result != UnityWebRequest.Result.Success)
+                result = new ApiResult<GitHubNewsFeed>(false, false, request.responseCode, null, null, null, null, null, request.error);
+            else
             {
-                callback?.Invoke(new ApiResult<T>(false, true, request.responseCode, cacheControl, responseEtag, default, null, rawText, request.error));
-                yield break;
+                string json = request.downloadHandler.text;
+                try
+                {
+                    result = new ApiResult<GitHubNewsFeed>(true, false, request.responseCode,
+                        request.GetResponseHeader("Cache-Control"), request.GetResponseHeader("ETag"),
+                        GitHubNewsFeed.Parse(json), null, json, null);
+                }
+                catch (Exception error) { result = ApiResult<GitHubNewsFeed>.FromTransportError(error.Message); }
             }
-
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                ApiError apiError = TryParseError(rawText);
-                callback?.Invoke(new ApiResult<T>(false, false, request.responseCode, cacheControl, responseEtag, default, apiError, rawText, request.error));
-                yield break;
-            }
-
-            if (!TryParseJson(rawText, out object root, out string parseError))
-            {
-                callback?.Invoke(new ApiResult<T>(false, false, request.responseCode, cacheControl, responseEtag, default, null, rawText, parseError));
-                yield break;
-            }
-
-            T data = default;
-            try
-            {
-                data = parseFunc != null ? parseFunc(root) : default;
-            }
-            catch (Exception ex)
-            {
-                callback?.Invoke(new ApiResult<T>(false, false, request.responseCode, cacheControl, responseEtag, default, null, rawText, ex.Message));
-                yield break;
-            }
-
-            callback?.Invoke(new ApiResult<T>(true, false, request.responseCode, cacheControl, responseEtag, data, null, rawText, null));
+            cachedSource = url;
+            cachedResult = result;
+            refreshAt = DateTime.UtcNow.AddSeconds(result.IsSuccess ? 60 : 15);
         }
         finally
         {
-            request.Dispose();
+            request?.Dispose();
+            loading = false;
         }
-    }
-
-    private static bool TryParseJson(string text, out object root, out string error)
-    {
-        root = null;
-        error = null;
-        if (string.IsNullOrEmpty(text))
-        {
-            error = "Empty response body.";
-            return false;
-        }
-
-        try
-        {
-            root = JsonParser.Parse(text);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            error = ex.Message;
-            return false;
-        }
-    }
-
-    private static ApiError TryParseError(string text)
-    {
-        if (!TryParseJson(text, out object root, out _))
-            return null;
-
-        if (root is Dictionary<string, object> dict &&
-            dict.TryGetValue("error", out var errVal) &&
-            errVal is Dictionary<string, object> errDict)
-        {
-            string code = GetString(errDict, "code");
-            string message = GetString(errDict, "message");
-            Dictionary<string, object> details = null;
-            if (errDict.TryGetValue("details", out var detailsVal) && detailsVal is Dictionary<string, object> detailsDict)
-                details = detailsDict;
-            return new ApiError(code, message, details);
-        }
-
-        return null;
-    }
-
-    private static HealthResponse ParseHealthResponse(object root)
-    {
-        if (root is Dictionary<string, object> dict && dict.TryGetValue("ok", out var okVal))
-        {
-            bool ok = okVal is bool okBool ? okBool : string.Equals(okVal?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
-            return new HealthResponse(ok);
-        }
-
-        return new HealthResponse(false);
-    }
-
-    private static Article ParseArticle(object root)
-    {
-        if (root is Dictionary<string, object> dict)
-        {
-            var minimal = ParseArticleMinimal(dict);
-            string body = GetString(dict, "body");
-            return new Article(minimal, body);
-        }
-        return null;
-    }
-
-    private static ArticlesResponse ParseArticlesResponse(object root)
-    {
-        if (root is not Dictionary<string, object> dict)
-            return null;
-
-        List<ArticleMinimal> items = new();
-        if (dict.TryGetValue("items", out var itemsVal) && itemsVal is List<object> itemList)
-        {
-            foreach (var item in itemList)
-            {
-                if (item is Dictionary<string, object> itemDict)
-                {
-                    items.Add(ParseArticleMinimal(itemDict));
-                }
-            }
-        }
-
-        int page = GetInt(dict, "page");
-        int pageSize = GetInt(dict, "page_size");
-        int total = GetInt(dict, "total");
-        return new ArticlesResponse(items, page, pageSize, total);
-    }
-
-    private static List<Tag> ParseTagList(object root)
-    {
-        if (root is not List<object> list)
-            return new List<Tag>();
-
-        List<Tag> tags = new();
-        foreach (var item in list)
-        {
-            if (item is Dictionary<string, object> tagDict)
-                tags.Add(ParseTag(tagDict));
-        }
-        return tags;
-    }
-
-    private static Tag ParseTag(Dictionary<string, object> tagDict)
-    {
-        string id = GetString(tagDict, "id");
-        string name = GetString(tagDict, "name");
-        string lang = GetString(tagDict, "lang");
-        string color = GetString(tagDict, "color");
-        return new Tag(id, name, lang, color);
-    }
-
-    private static ArticleMinimal ParseArticleMinimal(Dictionary<string, object> dict)
-    {
-        string id = GetString(dict, "id");
-        string title = GetString(dict, "title");
-        string url = GetString(dict, "url");
-        List<Tag> tags = new();
-        if (dict.TryGetValue("tags", out var tagsVal) && tagsVal is List<object> tagList)
-        {
-            foreach (var tag in tagList)
-            {
-                if (tag is Dictionary<string, object> tagDict)
-                    tags.Add(ParseTag(tagDict));
-            }
-        }
-        string lang = GetString(dict, "lang");
-        string requestedLang = GetString(dict, "requested_lang");
-        bool isFallback = GetBool(dict, "is_fallback");
-        string createdAt = GetString(dict, "created_at");
-        string updatedAt = GetString(dict, "updated_at");
-        return new ArticleMinimal(id, title, url, tags, lang, requestedLang, isFallback, createdAt, updatedAt);
-    }
-
-    private static string GetString(Dictionary<string, object> dict, string key)
-    {
-        if (dict.TryGetValue(key, out var val) && val != null)
-            return val.ToString();
-        return string.Empty;
-    }
-
-    private static int GetInt(Dictionary<string, object> dict, string key)
-    {
-        if (dict.TryGetValue(key, out var val) && val != null)
-        {
-            if (val is long longVal)
-                return (int)longVal;
-            if (val is int intVal)
-                return intVal;
-            if (int.TryParse(val.ToString(), out int parsed))
-                return parsed;
-        }
-        return 0;
-    }
-
-    private static bool GetBool(Dictionary<string, object> dict, string key)
-    {
-        if (dict.TryGetValue(key, out var val) && val != null)
-        {
-            if (val is bool boolVal)
-                return boolVal;
-            if (bool.TryParse(val.ToString(), out bool parsed))
-                return parsed;
-        }
-        return false;
+        callback(cachedResult);
     }
 }
 

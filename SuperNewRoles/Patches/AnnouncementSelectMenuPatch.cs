@@ -559,6 +559,15 @@ internal static class AnnouncementSelectMenuHelper
         if (listUpdated)
             AnnounceCache.SaveArticlesList(lang, listResult.Data, listResult.ETag);
 
+        if (listUpdated && listResult.Data.Items.Count == 0)
+        {
+            AnnouncementSelectMenuState.SnrCache = new List<Announcement>();
+            AnnouncementSelectMenuState.SnrLang = lang;
+            if (AnnouncementSelectMenuState.CurrentCategory == SnrCategory)
+                ApplyAnnouncements(popup, AnnouncementSelectMenuState.SnrCache);
+            yield break;
+        }
+
         // 現在表示中のリストから記事IDを取得
         var cachedList = AnnounceCache.GetArticlesList(lang);
         if (cachedList == null || cachedList.Response == null || cachedList.Response.Items.Count == 0)

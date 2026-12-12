@@ -15,7 +15,7 @@ namespace SuperNewRoles.Patches;
 /// </summary>
 public static class AnnounceNotificationManager
 {
-    private static readonly string ReadIdsFilePath = Path.Combine(SuperNewRolesPlugin.BaseDirectory, "AnnounceCache", "read_ids.json");
+    private static readonly string ReadIdsFilePath = Path.Combine(SuperNewRolesPlugin.BaseDirectory, "AnnounceCache", "GitHubNews", "read_ids.json");
     private static HashSet<string> _readIds = new();
     private static bool _hasCheckedOnStartup = false;
     private static bool _hasUnreadAnnouncements = false;
