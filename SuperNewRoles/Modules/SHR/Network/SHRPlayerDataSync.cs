@@ -51,7 +51,7 @@ public static class SHRPlayerDataSync
         }, 0f, "SHR send recipient player data");
     }
 
-    private static void WriteCanonical(MessageWriter writer, PlayerControl subject)
+    internal static void WriteCanonical(MessageWriter writer, PlayerControl subject)
     {
         writer.StartMessage(1);
         writer.WritePacked(subject.Data.NetId);

@@ -5,6 +5,8 @@ using HarmonyLib;
 using InnerNet;
 using SuperNewRoles.CustomCosmetics.UI;
 using SuperNewRoles.Modules;
+using SuperNewRoles.Mode;
+using SuperNewRoles.Patches;
 
 namespace SuperNewRoles.CustomCosmetics;
 
@@ -35,6 +37,7 @@ internal static class CustomCosmeticsRpc
             || player?.Data == null || viewer?.Data == null || viewer.AmOwner || viewer.Data.Disconnected) return;
         int target = client.GetClientIdFromCharacter(viewer);
         if (target < 0) return;
+        CustomColorAppearance.SyncLocal(viewer);
         Send(CostumeTabType.Hat1, DataManager.Player.Customization.Hat, true);
         Send(CostumeTabType.Visor1, DataManager.Player.Customization.Visor, true);
         Send(CostumeTabType.Hat2, CustomCosmeticsSaver.CurrentHat2Id, false);
@@ -45,6 +48,33 @@ internal static class CustomCosmeticsRpc
             if (moddedOnly && !IsModded(id)) return;
             CustomRPCManager.SendRpcTo(SetCosmetics, null,
                 new object[] { player.PlayerId, type, id ?? "", player.Data.DefaultOutfit.ColorId }, target);
+        }
+    }
+
+    internal static void SyncVisorToOthers(PlayerControl player, string id)
+    {
+        var client = AmongUsClient.Instance;
+        if (client?.AmHost != true || player?.Data == null) return;
+        int color = player.Data.DefaultOutfit.ColorId;
+        player.CustomSetCosmetics(CostumeTabType.Visor1, id, color);
+        foreach (var viewer in PlayerControl.AllPlayerControls)
+        {
+            if (viewer?.Data == null || viewer.AmOwner || viewer == player
+                || viewer.Data.Disconnected || viewer.notRealPlayer) continue;
+            int target = client.GetClientIdFromCharacter(viewer);
+            if (target < 0) continue;
+            if (SyncVersion.VersionData.VersionMap.ContainsKey(viewer.PlayerId)
+                && SyncVersion.VersionData.IsError.TryGetValue(viewer.PlayerId, out var error)
+                && error == SyncErrorType.NotMismatch)
+                CustomRPCManager.SendRpcTo(SetCosmetics, null,
+                    new object[] { player.PlayerId, CostumeTabType.Visor1, id, color }, target);
+            else if (ModeManager.IsMode(ModeId.SuperHostRoles) && client.GameState == InnerNetClient.GameStates.Started)
+                SHRMeetingChat.SendState(viewer, player, hide: SHRMeetingChat.Active && SHRMeetingChat.Ready);
+            else
+            {
+                using var batch = new SHRGameDataBatch(client, target);
+                batch.Add(writer => SHRPlayerDataSync.WriteCanonical(writer, player));
+            }
         }
     }
 
