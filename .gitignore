@@ -1,5 +1,7 @@
 SuperNewRoles/SuperNewRoles.csproj.user
 SuperNewRoles/obj/
+SuperNewRoles.UpdatePatcher/bin/
+SuperNewRoles.UpdatePatcher/obj/
 SuperNewRoles/bin/
 SuperNewRoles/Generated/
 SuperNewRoles.Tests/bin/
@@ -18,6 +20,7 @@ hatstest.bundle
 *.log
 *.log.txt
 *.md
+!SuperNewRoles.UpdatePatcher/README.md
 .agents/
 CodexDevAutomation/
 SuperNewRoles.Harmony.Tests/bin/

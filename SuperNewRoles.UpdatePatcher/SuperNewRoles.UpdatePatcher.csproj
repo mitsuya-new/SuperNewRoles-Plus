@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>SuperNewRolesUpdatePatcher</AssemblyName>
+    <Product>SuperNewRoles+ Update Patcher</Product>
+    <LangVersion>preview</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx.Core"><HintPath>$(Build)/core/BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.Preloader.Core"><HintPath>$(Build)/core/BepInEx.Preloader.Core.dll</HintPath><Private>false</Private></Reference>
+    <Compile Include="../SuperNewRoles/Modules/JsonParser.cs" Link="JsonParser.cs" />
+    <Compile Include="../SuperNewRoles/Modules/PlusReleaseFeed.cs" Link="PlusReleaseFeed.cs" />
+  </ItemGroup>
+</Project>

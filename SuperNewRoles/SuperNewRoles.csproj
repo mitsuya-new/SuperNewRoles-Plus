@@ -92,8 +92,14 @@ namespace SuperNewRoles
     <Target Name="CopyCustomContent" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Debug' and '$(SkipGameLaunch)' != 'true'">
         <Message Text="Second occurrence" />
         <Copy SourceFiles="$(ProjectDir)bin\$(Configuration)\net6.0\SuperNewRoles.dll" DestinationFolder="$(AmongUs)/BepInEx/plugins/" />
+        <Copy SourceFiles="$(MSBuildProjectDirectory)/../SuperNewRoles.UpdatePatcher/bin/$(Configuration)/net6.0/SuperNewRolesUpdatePatcher.dll" DestinationFolder="$(AmongUs)/BepInEx/patchers/" />
         <Exec Command="start &quot;&quot; &quot;$(AmongUs)/Among Us.exe&quot;" />
         <Exec Command="dotnet test &quot;$(MSBuildProjectDirectory)\..\SuperNewRoles.Tests\SuperNewRoles.Tests.csproj&quot; -c $(Configuration) -p:SkipGameLaunch=true --nologo --verbosity minimal" />
+    </Target>
+
+    <Target Name="BuildPlusUpdatePatcher" AfterTargets="Build" BeforeTargets="CopyCustomContent" Condition="'$(DesignTimeBuild)' != 'true'">
+        <MSBuild Projects="$(MSBuildProjectDirectory)/../SuperNewRoles.UpdatePatcher/SuperNewRoles.UpdatePatcher.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration)" />
+        <Copy SourceFiles="$(MSBuildProjectDirectory)/../SuperNewRoles.UpdatePatcher/bin/$(Configuration)/net6.0/SuperNewRolesUpdatePatcher.dll" DestinationFolder="$(TargetDir)UpdatePatcher" />
     </Target>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">

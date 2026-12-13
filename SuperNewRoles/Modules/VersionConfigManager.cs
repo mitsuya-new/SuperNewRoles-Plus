@@ -12,11 +12,19 @@ public class VersionConfigData
 
 public static class VersionConfigManager
 {
-    private static string FilePath = Path.Combine(BepInEx.Paths.PatcherPluginPath, "snrupdate.json");
+    private static string FilePath = Path.Combine(BepInEx.Paths.PatcherPluginPath, "snrplusupdate.json");
     private static VersionConfigData _configData;
+
+    public static void DisableLegacyUpdater()
+    {
+        Directory.CreateDirectory(BepInEx.Paths.PatcherPluginPath);
+        File.WriteAllText(Path.Combine(BepInEx.Paths.PatcherPluginPath, "snrupdate.json"),
+            "{\"updateType\":\"disable\",\"version\":null,\"channel\":\"all\"}");
+    }
 
     private static VersionConfigData LoadConfig()
     {
+        DisableLegacyUpdater();
         if (_configData != null)
         {
             return _configData;
@@ -51,6 +59,7 @@ public static class VersionConfigManager
                 { "channel", string.IsNullOrEmpty(_configData.channel) ? "all" : _configData.channel }
             };
         string json = JsonParser.Serialize(dictionary);
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
         File.WriteAllText(FilePath, json);
     }
 

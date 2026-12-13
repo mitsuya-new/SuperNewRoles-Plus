@@ -225,7 +225,7 @@ public static class CustomLoadingScreen
             ModManager.Instance.StartCoroutine(CustomCosmeticsLoader.LoadCosmeticsTaskAsync((c) => ModManager.Instance.StartCoroutine(c.WrapToIl2Cpp())).WrapToIl2Cpp());
             try
             {
-                if (!AutoUpdater.Enabled) VersionConfigManager.SetVersionType("disable");
+                VersionConfigManager.DisableLegacyUpdater();
             }
             catch (Exception error)
             {

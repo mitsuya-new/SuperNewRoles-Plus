@@ -19,8 +19,7 @@ namespace SuperNewRoles.Modules;
 
 public static class VersionUpdatesUI
 {
-    public const string ApiUrl = SNRURLs.UpdateURL;
-    public const string VersionListUrl = ApiUrl + "versions20";
+    public const string VersionListUrl = PlusReleaseFeed.ApiUrl;
     // FilePath is now managed by VersionConfigManager
     // private static string FilePath = Path.Combine(BepInEx.Paths.PatcherPluginPath, "snrupdate.json");
     public static Color loadedButtonColor = new Color32(44, 74, 68, 255);
@@ -178,6 +177,8 @@ public static class VersionUpdatesUI
         bool active = true;
         LoadingUI.ShowLoadingUI(scroller.Inner.transform, () => ModTranslation.GetString("VersionUpdateLoading"), () => active);
         UnityWebRequest request = UnityWebRequest.Get(VersionListUrl);
+        request.timeout = 15;
+        request.SetRequestHeader("User-Agent", "SuperNewRolesPlus-Updater/2.0");
         yield return request.SendWebRequest();
         if (request.result != UnityWebRequest.Result.Success)
         {
@@ -186,18 +187,16 @@ public static class VersionUpdatesUI
             yield break;
         }
         active = false;
-        string data = request.downloadHandler.text;
-        // \n で分割してリストにする
-        var lines = data.Split('\n');
-        var versionPairs = new System.Collections.Generic.List<(string version, string hash)>();
-        for (int i = 0; i < lines.Length / 2 && versionPairs.Count < 10; i++)
+        List<PlusRelease> releases;
+        try { releases = PlusReleaseFeed.Parse(request.downloadHandler.text); }
+        catch (Exception error)
         {
-            // Check if both lines exist before adding
-            if (i * 2 + 1 < lines.Length)
-            {
-                versionPairs.Add((lines[i * 2], lines[i * 2 + 1]));
-            }
+            Logger.Error($"Invalid SuperNewRoles+ releases: {error.Message}");
+            request.Dispose();
+            yield break;
         }
+        request.Dispose();
+        var versionPairs = releases.Take(10).Select(release => (version: release.Tag, hash: release.Digest.Replace("sha256:", ""))).ToList();
         int index = 0;
         string dllPath = SuperNewRolesPlugin.Assembly.Location;
         byte[] bytes = File.ReadAllBytes(dllPath);
@@ -245,7 +244,7 @@ public static class VersionUpdatesUI
             }));
             Logger.Info("currentHash: " + currentHash + " hash: " + hash);
 
-            if (currentHash == hash)
+            if (string.Equals(currentHash, hash, StringComparison.OrdinalIgnoreCase))
             {
                 getButtonRenderer.color = loadedButtonColor;
                 getButtonText.text = ModTranslation.GetString("VersionLoaded"); // Assuming you have a key for this
@@ -354,7 +353,9 @@ public static class VersionUpdatesUI
         bool active = true;
         scroller.Inner.transform.Find("ReleaseNoteText").GetComponent<TextMeshPro>().text = "";
         LoadingUI.ShowLoadingUI(scroller.Inner.transform, () => ModTranslation.GetString("VersionUpdateReleaseNoteLoading"), () => active);
-        UnityWebRequest request = UnityWebRequest.Get(SNRURLs.GithubAPITags + "/" + version);
+        UnityWebRequest request = UnityWebRequest.Get(SNRURLs.GithubAPITags + "/" + Uri.EscapeDataString(version));
+        request.timeout = 15;
+        request.SetRequestHeader("User-Agent", "SuperNewRolesPlus-Updater/2.0");
         yield return request.SendWebRequest();
         if (request.result != UnityWebRequest.Result.Success)
         {
