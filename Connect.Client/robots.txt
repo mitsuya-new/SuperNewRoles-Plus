@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://joinroom.supernewroles.com/sitemap.xml 
+Sitemap: https://mitsuya-new.github.io/SuperNewRoles-Fork/sitemap.xml

@@ -20,6 +20,9 @@ public static class ApiServerManager
 
     private static List<ServerHandlerBase> handlers = new();
 
+    internal static bool IsAllowedOrigin(string origin)
+        => string.Equals(origin, SNRURLs.JoinRoomOrigin, StringComparison.OrdinalIgnoreCase);
+
     public static void Initialize()
     {
         try
@@ -57,14 +60,30 @@ public static class ApiServerManager
         Logger.Info("LocalUrl: " + context.Request.Url.LocalPath);
 
         // CORSヘッダーを追加
-        context.Response.Headers.Add("Access-Control-Allow-Origin", "https://joinroom.supernewroles.com");
-        context.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        string origin = context.Request.Headers["Origin"];
+        if (!IsAllowedOrigin(origin))
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            context.Response.Close();
+            return;
+        }
+        context.Response.Headers.Add("Access-Control-Allow-Origin", origin);
+        context.Response.Headers.Add("Vary", "Origin");
+        context.Response.Headers.Add("Access-Control-Allow-Methods", "GET, OPTIONS");
         context.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+        context.Response.Headers.Add("Access-Control-Allow-Private-Network", "true");
+        if (context.Request.HttpMethod == "OPTIONS")
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.NoContent;
+            context.Response.Close();
+            return;
+        }
 
         try
         {
             if (ProcessGetRequest(context)) return;
-            if (ProcessPostRequest(context)) return;
+            context.Response.StatusCode = context.Request.HttpMethod == "GET" ? 404 : 405;
+            context.Response.Close();
         }
         catch (Exception e)
         {
@@ -92,14 +111,6 @@ public static class ApiServerManager
         }
         Logger.Error("No handler found for path: " + context.Request.Url.LocalPath);
         return false;
-    }
-
-    private static bool ProcessPostRequest(HttpListenerContext context)
-    {
-        if (!CanAccept(HttpMethod.Post, context.Request.HttpMethod))
-            return false;
-        //メインスレッドでPostリクエストイベントを呼び出し
-        return true;
     }
 
     private static void ReturnInternalError(HttpListenerResponse response, Exception cause)

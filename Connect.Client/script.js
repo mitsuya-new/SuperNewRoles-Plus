@@ -1,51 +1,41 @@
-// スマートフォン検出
+let connecting = false;
+
 function isMobileDevice() {
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-    (window.innerWidth <= 768);
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 }
 
-// デバイスに応じた表示切り替え
-function detectDeviceAndShowContent() {
-  if (isMobileDevice()) {
-    document.getElementById('mobile-message').style.display = 'block';
-    document.getElementById('pc-content').style.display = 'none';
-  } else {
-    document.getElementById('mobile-message').style.display = 'none';
-    document.getElementById('pc-content').style.display = 'block';
-    // 現在のURLから全パラメータを取得し、joinGameエンドポイントにアクセスする処理
-    connectToServer();
+function showResult(message) {
+  document.getElementById('connecting-screen').style.display = 'none';
+  document.getElementById('error-screen').style.display = 'block';
+  document.getElementById('error-text').textContent = message;
+}
+
+async function connectToServer() {
+  if (connecting) return;
+  const parameters = new URLSearchParams(window.location.search);
+  if (!['serverIP', 'serverPort', 'serverType', 'gameID'].every(key => parameters.has(key) && parameters.get(key))) {
+    showResult('SuperNewRoles+でコピーした招待URLを開いてください。');
+    return;
   }
-}
-
-function connectToServer() {
-  const queryParams = window.location.search;
-  console.log("connecting: " + `http://localhost:49152/joinGame${queryParams}`);
-
-  // DOM要素をキャッシュして取得
-  const connectingScreen = document.getElementById('connecting-screen');
-  const errorScreen = document.getElementById('error-screen');
-  const errorText = document.getElementById('error-text');
-
-  fetch(`http://localhost:49152/joinGame${queryParams}`)
-    .then(response => {
-      console.log("RESPONSED!!!!!!!");
-      return response.text().then(text => ({ status: response.status, text }));
-    })
-    .then(({ status, text }) => {
-      connectingScreen.style.display = 'none';
-      errorScreen.style.display = 'block';
-      if (status === 200 && text === "接続しました。") {
-        errorText.textContent = "サーバーに接続できました。";
-      } else {
-        errorText.innerText = text;
-      }
-    })
-    .catch(error => {
-      console.error("joinGameへのアクセスでエラーが発生:", error);
-      connectingScreen.style.display = 'none';
-      errorScreen.style.display = 'block';
-      errorText.innerText = "サーバーに接続できませんでした。";
+  connecting = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  document.getElementById('connecting-screen').style.display = 'block';
+  document.getElementById('error-screen').style.display = 'none';
+  try {
+    const response = await fetch(`http://localhost:49152/joinGame?${parameters}`, {
+      mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal
     });
+    const message = await response.text();
+    showResult(response.ok && message === '接続しました。' ? 'ルームに接続しました。' : message || `接続できませんでした（HTTP ${response.status}）。`);
+  } catch (error) {
+    showResult(error.name === 'AbortError'
+      ? '接続がタイムアウトしました。Among Usを起動してから再試行してください。'
+      : 'SuperNewRoles+を導入したAmong Usを起動してください。ブラウザーにローカルネットワークへの接続許可が表示された場合は許可してください。');
+  } finally {
+    clearTimeout(timeout);
+    connecting = false;
+  }
 }
 
 function createStarBackground() {
@@ -82,18 +72,11 @@ function createStarBackground() {
   starContainer.appendChild(starFragment);
 }
 
-// domLoaded
 document.addEventListener('DOMContentLoaded', () => {
-  console.log("DOMContentLoaded");
   createStarBackground();
-});
-
-// デバイス検出を実行
-detectDeviceAndShowContent();
-
-// 再試行ボタンのクリックイベント
-document.querySelector('.retry-button').addEventListener('click', () => {
-  document.getElementById('connecting-screen').style.display = 'block';
-  document.getElementById('error-screen').style.display = 'none';
-  connectToServer();
+  const mobile = isMobileDevice();
+  document.getElementById('mobile-message').style.display = mobile ? 'block' : 'none';
+  document.getElementById('pc-content').style.display = mobile ? 'none' : 'block';
+  document.querySelector('.retry-button').addEventListener('click', connectToServer);
+  if (!mobile) connectToServer();
 });

@@ -235,7 +235,6 @@ public class JoinRoomURLGenerator // または既存のクラスに追加
     // JoinRoomByURL.cs から AesKey と AesIV をコピーまたは参照
     public static readonly string AesKey = "ThisIsA16ByteKey"; // AES-128用に16バイトに変更
     public static readonly string AesIV = "ThisIsA16ByteIV!";  // AES用に16バイトに変更
-    private static readonly string ApiPath = "/joinGame"; // JoinRoomByURL.cs の Path プロパティ
 
     // AES暗号化処理 (JoinRoomByURL.cs の AESDecrypt を参考に作成)
     private static string AESEncrypt(string plainText, string key, string iv)
@@ -313,7 +312,7 @@ public class JoinRoomURLGenerator // または既存のクラスに追加
         }
 
         // 完全なURLを構築
-        UriBuilder uriBuilder = new("https", SNRURLs.JoinRoomHost, 443, ApiPath)
+        UriBuilder uriBuilder = new(SNRURLs.JoinRoomPage)
         {
             Query = queryStringBuilder.ToString()
         };
