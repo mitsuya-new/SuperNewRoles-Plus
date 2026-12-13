@@ -29,7 +29,7 @@ public class DirectConnectTests
         var url = new Uri(value);
         Assert.Equal("https", url.Scheme);
         Assert.Equal("mitsuya-new.github.io", url.Host);
-        Assert.Equal("/SuperNewRoles-Fork/", url.AbsolutePath);
+        Assert.Equal("/SuperNewRoles-Plus/", url.AbsolutePath);
         Assert.Contains("serverIP=", url.Query);
         Assert.Contains("gameID=", url.Query);
         Assert.DoesNotContain("supernewroles.com", value);

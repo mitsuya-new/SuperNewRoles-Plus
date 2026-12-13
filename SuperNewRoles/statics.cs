@@ -39,9 +39,9 @@ public static class SNRURLs
     public const string IdentityAPI = "https://identity.supernewroles.com";
     public const string UpdateURL = "https://update.supernewroles.com/";
     public const string GithubAPITags = "https://api.github.com/repos/supernewroles/SuperNewRoles/releases/tags";
-    public const string JoinRoomPage = "https://mitsuya-new.github.io/SuperNewRoles-Fork/";
+    public const string JoinRoomPage = "https://mitsuya-new.github.io/SuperNewRoles-Plus/";
     public const string JoinRoomOrigin = "https://mitsuya-new.github.io";
-    public const string SuperNewAnnounceApi = "https://raw.githubusercontent.com/mitsuya-new/SuperNewRoles-Fork/master/News/news.json";
+    public const string SuperNewAnnounceApi = "https://raw.githubusercontent.com/mitsuya-new/SuperNewRoles-Plus/master/News/news.json";
 }
 public static class BranchConfig
 {
