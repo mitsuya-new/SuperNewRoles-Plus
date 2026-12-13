@@ -79,6 +79,13 @@ public class JoinRoomByURL : ServerHandlerBase
             return;
         }
 
+        if (serverType is (int)ServerType.SNRTokyo or (int)ServerType.SNRUSEast
+            || CustomServer.IsBuiltInSNRHost(serverIP) || CustomServer.IsBuiltInSNRHost(DecryptQueryParameter("matchmakerIP")))
+        {
+            ApiServerManager.ReturnBadRequest(response, "この招待リンクのSNRサーバーは対応していません。");
+            return;
+        }
+
         if (Connecting)
         {
             ApiServerManager.ReturnBadRequest(response, "接続中です。時間を空けてもう一度お試しください。");
@@ -111,14 +118,6 @@ public class JoinRoomByURL : ServerHandlerBase
                 FastDestroyableSingleton<ServerManager>.Instance.SetRegion(
                     FastDestroyableSingleton<ServerManager>.Instance.AvailableRegions
                         .FirstOrDefault(x => x.TranslateName == StringNames.ServerEU));
-            }
-            else if (serverType == (int)ServerType.SNRTokyo)
-            {
-                FastDestroyableSingleton<ServerManager>.Instance.SetRegion(GetRegion("cs.supernewroles.com", "443"));
-            }
-            else if (serverType == (int)ServerType.SNRUSEast)
-            {
-                FastDestroyableSingleton<ServerManager>.Instance.SetRegion(GetRegion("cs-useast.supernewroles.com", "443"));
             }
             else if (serverType == (int)ServerType.Custom)
             {
@@ -372,8 +371,6 @@ public class JoinRoomURLGenerator // または既存のクラスに追加
                     return ServerType.Europe;
 
             }
-            if (IsServerHost(server, "cs.supernewroles.com")) return ServerType.SNRTokyo;
-            if (IsServerHost(server, "cs-useast.supernewroles.com")) return ServerType.SNRUSEast;
             return ServerType.Custom;
         }
         public static void Postfix(GameStartManager __instance)

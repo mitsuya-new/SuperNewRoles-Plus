@@ -176,7 +176,6 @@ public partial class SuperNewRolesPlugin : BasePlugin
         FixOver15();
         StartGameHandlerManager.Load();
 
-        CustomServer.UpdateRegions();
 
         CheckStarts();
         ReportLoadStage("Remaining managers");

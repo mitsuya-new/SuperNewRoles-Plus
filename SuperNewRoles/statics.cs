@@ -34,8 +34,6 @@ public static class VersionInfo
 public static class SNRURLs
 {
     public const string AndroidNoticeCheckURL = "https://raw.githubusercontent.com/SuperNewRoles/Notice/refs/heads/main/notice.txt";
-    public const string SNRCS_JP = "https://cs.supernewroles.com";
-    public const string SNRCS_USEast = "https://cs-useast.supernewroles.com";
     public const string IdentityAPI = "https://identity.supernewroles.com";
     public const string GithubAPITags = Modules.PlusReleaseFeed.TagsUrl;
     public const string JoinRoomPage = "https://mitsuya-new.github.io/SuperNewRoles-Plus/";
