@@ -15,6 +15,8 @@ public sealed record PlusRelease(string Id, string Tag, Version Version, bool Pr
 public static class PlusReleaseFeed
 {
     public const string Repository = "mitsuya-new/SuperNewRoles-Plus";
+    public const string PluginFileName = "SuperNewRoles-Plus.dll";
+    public const string LegacyPluginFileName = "SuperNewRoles.dll";
     public const string ApiUrl = "https://api.github.com/repos/" + Repository + "/releases?per_page=100";
     public const string TagsUrl = "https://api.github.com/repos/" + Repository + "/releases/tags";
 
@@ -35,8 +37,10 @@ public static class PlusReleaseFeed
             var match = Regex.Match(tag, @"^v?(\d+\.\d+\.\d+(?:\.\d+)?)(?:[^\d.].*)?$", RegexOptions.IgnoreCase);
             if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version)) continue;
             if (!row.TryGetValue("assets", out var raw) || raw is not List<object> assets) continue;
-            var asset = assets.OfType<Dictionary<string, object>>().FirstOrDefault(item =>
-                Text(item, "name").Equals("SuperNewRoles.dll", StringComparison.OrdinalIgnoreCase) && IsOwnAsset(Text(item, "browser_download_url")));
+            var ownAssets = assets.OfType<Dictionary<string, object>>()
+                .Where(item => IsOwnAsset(Text(item, "browser_download_url"))).ToArray();
+            var asset = ownAssets.FirstOrDefault(item => Text(item, "name").Equals(PluginFileName, StringComparison.OrdinalIgnoreCase))
+                ?? ownAssets.FirstOrDefault(item => Text(item, "name").Equals(LegacyPluginFileName, StringComparison.OrdinalIgnoreCase));
             if (asset == null) continue;
             DateTime.TryParse(Text(row, "published_at"), CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var published);
@@ -65,7 +69,7 @@ public static class PlusReleaseFeed
             if (!pe.HasMetadata) return false;
             var reader = pe.GetMetadataReader();
             var assembly = reader.GetAssemblyDefinition();
-            if (reader.GetString(assembly.Name) != "SuperNewRoles") return false;
+            if (reader.GetString(assembly.Name) is not ("SuperNewRoles-Plus" or "SuperNewRoles")) return false;
             if (expectedVersion != null && assembly.Version != expectedVersion) return false;
             foreach (var handle in assembly.GetCustomAttributes())
             {

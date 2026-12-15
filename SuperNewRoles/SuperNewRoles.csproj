@@ -19,7 +19,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationIcon />
         <Win32Resource />
-        <AssemblyName>SuperNewRoles</AssemblyName>
+        <AssemblyName>SuperNewRoles-Plus</AssemblyName>
         <NoWarn>CS0649;CS863;</NoWarn>
     </PropertyGroup>
 
@@ -91,7 +91,7 @@ namespace SuperNewRoles
 
     <Target Name="CopyCustomContent" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Debug' and '$(SkipGameLaunch)' != 'true'">
         <Message Text="Second occurrence" />
-        <Copy SourceFiles="$(ProjectDir)bin\$(Configuration)\net6.0\SuperNewRoles.dll" DestinationFolder="$(AmongUs)/BepInEx/plugins/" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AmongUs)/BepInEx/plugins/" />
         <Copy SourceFiles="$(MSBuildProjectDirectory)/../SuperNewRoles.UpdatePatcher/bin/$(Configuration)/net6.0/SuperNewRolesUpdatePatcher.dll" DestinationFolder="$(AmongUs)/BepInEx/patchers/" />
         <Exec Command="start &quot;&quot; &quot;$(AmongUs)/Among Us.exe&quot;" />
         <Exec Command="dotnet test &quot;$(MSBuildProjectDirectory)\..\SuperNewRoles.Tests\SuperNewRoles.Tests.csproj&quot; -c $(Configuration) -p:SkipGameLaunch=true --nologo --verbosity minimal" />

@@ -63,6 +63,21 @@ public class PlusReleaseFeedTests
     }
 
     [Fact]
+    public void RenamedDllTakesPriorityOverTheLegacyReleaseAsset()
+    {
+        var row = Release("v3.3.0.7");
+        var assets = (List<object>)row["assets"];
+        string url = $"https://github.com/{PlusReleaseFeed.Repository}/releases/download/v3.3.0.7/{PlusReleaseFeed.PluginFileName}";
+        assets.Add(new Dictionary<string, object>
+        {
+            ["name"] = PlusReleaseFeed.PluginFileName,
+            ["browser_download_url"] = url
+        });
+
+        Assert.Equal(url, Assert.Single(PlusReleaseFeed.Parse(JsonParser.Serialize(new List<object> { row }))).Url);
+    }
+
+    [Fact]
     public void OnlyThePlusPluginWithTheExpectedAssemblyVersionCanBeInstalled()
     {
         var assembly = typeof(PlusReleaseFeed).Assembly;

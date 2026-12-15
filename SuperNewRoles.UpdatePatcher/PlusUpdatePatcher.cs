@@ -25,8 +25,12 @@ public sealed class PlusUpdatePatcher : BasePatcher
         var config = JsonParser.Parse(File.ReadAllText(configPath)) as Dictionary<string, object>;
         string mode = Get(config, "updateType");
         if (mode is not ("all" or "stability" or "static")) return;
-        string pluginPath = Path.Combine(Paths.PluginPath, "SuperNewRoles.dll");
+        string pluginPath = Path.Combine(Paths.PluginPath, PlusReleaseFeed.PluginFileName);
+        if (!File.Exists(pluginPath))
+            pluginPath = Path.Combine(Paths.PluginPath, PlusReleaseFeed.LegacyPluginFileName);
         if (!File.Exists(pluginPath)) return;
+        byte[] currentBytes = File.ReadAllBytes(pluginPath);
+        if (!PlusReleaseFeed.IsPlusPlugin(currentBytes)) return;
         string installedPath = Path.Combine(Paths.PatcherPluginPath, "snrplus-installed.json");
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("SuperNewRolesPlus-Updater/2.0");
@@ -34,7 +38,7 @@ public sealed class PlusUpdatePatcher : BasePatcher
         string json = await client.GetStringAsync(PlusReleaseFeed.ApiUrl);
         var selected = PlusReleaseFeed.Select(PlusReleaseFeed.Parse(json), mode, Get(config, "version"), AssemblyName.GetAssemblyName(pluginPath).Version);
         if (selected == null) return;
-        string currentHash = Hash(File.ReadAllBytes(pluginPath));
+        string currentHash = Hash(currentBytes);
         if (File.Exists(installedPath))
         {
             var installed = JsonParser.Parse(File.ReadAllText(installedPath)) as Dictionary<string, object>;
