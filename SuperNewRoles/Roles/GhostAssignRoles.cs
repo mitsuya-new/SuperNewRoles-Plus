@@ -122,6 +122,8 @@ public class GhostAssignRole
 
     public static bool HandleAssign(ExPlayerControl player)
     {
+        if (Mode.ModeManager.IsMode(ModeId.SuperHostRoles)) return false;
+
         // バスカーの偽装死時は幽霊役職を配布しない
         if (IsBuskerInFakeDeath(player))
         {

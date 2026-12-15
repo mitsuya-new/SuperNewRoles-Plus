@@ -15,6 +15,8 @@ public class LadderDeathAbility : AbilityBase
 {
     public int DeathChance { get; private set; }
     private Dictionary<byte, Vector3> _targetLadderData = new();
+    private bool IsSHRSpelunker => ModeManager.IsMode(ModeId.SuperHostRoles)
+        && (Player.Role == RoleId.Spelunker || Parent is AbilityParentModifier { ParentModifier.ModifierRole: ModifierRoleId.ModifierSpelunker });
 
     public LadderDeathAbility(int deathChance)
     {
@@ -24,14 +26,14 @@ public class LadderDeathAbility : AbilityBase
     public override void AttachToLocalPlayer()
     {
         base.AttachToLocalPlayer();
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && Player.Role == RoleId.Spelunker) return;
+        if (IsSHRSpelunker) return;
         SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
         SubscribeWithAbility(ClimbLadderEvent.Instance, OnClimbLadder);
     }
 
     public override void AttachToAlls()
     {
-        if (!ModeManager.IsMode(ModeId.SuperHostRoles) || Player.Role != RoleId.Spelunker || AmongUsClient.Instance?.AmHost != true) return;
+        if (!IsSHRSpelunker || AmongUsClient.Instance?.AmHost != true) return;
         SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
         SubscribeWithAbility(ClimbLadderEvent.Instance, OnClimbLadder);
         SubscribeWithAbility(WrapUpEvent.Instance, _ => ClearLadderDeathPosition());

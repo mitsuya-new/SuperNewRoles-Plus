@@ -45,6 +45,7 @@ public sealed class SHRCrewBoostAbility : AbilityBase
     internal static bool UsesEngineer(RoleId role) => Supports(role) && role is not (RoleId.EvilSpeedBooster or RoleId.EvilScientist or RoleId.NiceScientist);
     internal static SHRAbilityTrigger TriggerFor(RoleId role) => role == RoleId.EvilSpeedBooster
         ? SHRAbilityTrigger.Shapeshift | SHRAbilityTrigger.ShapeshiftSelf
+        : role == RoleId.EvilScientist ? SHRAbilityTrigger.Pet | SHRAbilityTrigger.Phantom
         : UsesEngineer(role) ? SHRAbilityTrigger.Pet : SHRAbilityTrigger.Phantom;
     internal static float InputCooldownFor(RoleId role, bool active, float remaining)
         => role == RoleId.EvilSpeedBooster && active ? 0.35f : remaining;

@@ -20,6 +20,9 @@ hatstest.bundle
 *.log
 *.log.txt
 *.md
+!Matchmaking.Worker/README.md
+Matchmaking.Worker/.wrangler/
+Matchmaking.Worker/node_modules/
 !SuperNewRoles.UpdatePatcher/README.md
 .agents/
 CodexDevAutomation/

@@ -7,6 +7,7 @@ using InnerNet;
 using SuperNewRoles.Modules;
 using SuperNewRoles.Patches;
 using SuperNewRoles.Roles.Ability;
+using SuperNewRoles.Roles.Modifiers;
 using UnityEngine;
 
 namespace SuperNewRoles.Mode;
@@ -105,8 +106,15 @@ public static class SHRRoleNameDisplay
                 && !exPlayer.GetAbilities<HideMyRoleWhenAliveAbility>().Any(hide =>
                     hide.IsModifierHiddenWhileAlive(exPlayer, Roles.ModifierRoleId.ModifierGuesser)))
                 roleInfo = Roles.Modifiers.ModifierGuesser.Instance.ModifierMark(exPlayer).Replace("{0}", roleInfo + " ");
+            if (exPlayer.ModifierRole.HasFlag(Roles.ModifierRoleId.ModifierSpelunker)
+                && !exPlayer.GetAbilities<HideMyRoleWhenAliveAbility>().Any(hide =>
+                    hide.IsModifierHiddenWhileAlive(exPlayer, Roles.ModifierRoleId.ModifierSpelunker)))
+                roleInfo = ModifierSpelunker.Instance.ModifierMark(exPlayer).Replace("{0}", roleInfo + " ");
             string original = SHRCamouflagerController.OriginalName(player);
             bool masked = SHRCamouflagerController.IsMasked(player) && !meetingPending && MeetingHud.Instance == null;
+            string selfName = masked ? "" : original;
+            if (!masked && IsUnmodded(player) && exPlayer.GetAbility<LoversAbility>() is { couple: not null } lovers)
+                selfName += ModHelpers.Cs(exPlayer.IsDead() ? lovers.HeartColor : Lovers.Instance.RoleColor, "♥");
             string display = IsUnmodded(player)
                 ? FormatName(roleInfo + SHRAbilityCountDisplay.GetText(exPlayer) + (masked ? "" : (exPlayer.GetAbility<SHRBatchRoleAbility>()?.Status ?? "")
                     + (exPlayer.GetAbility<SHRCrewRoleAbility>()?.Status ?? ""))
@@ -127,7 +135,7 @@ public static class SHRRoleNameDisplay
                     + (masked ? "" : exPlayer.GetAbility<SHRPsychometristAbility>()?.Status ?? "")
                     + (!masked && SHRVentTrapEffects.IsStunned(player) ? " [" + ModTranslation.GetString("VentTrapperStunMessage") + "]" : "")
                     + SHRCatSupport.SuicideWarning(exPlayer)
-                    + (masked ? "" : SHRDatahackerInformation.SelfArrows(exPlayer)), masked ? "" : original, meetingPending || MeetingHud.Instance != null)
+                    + (masked ? "" : SHRDatahackerInformation.SelfArrows(exPlayer)), selfName, IsInMeeting)
                 : original;
             if (!string.IsNullOrEmpty(SHRRocketNotice.Text)) display += "\n" + SHRRocketNotice.Text;
             string nunNotice = IsUnmodded(player) ? SHRNunNotice.Text(player) : "";

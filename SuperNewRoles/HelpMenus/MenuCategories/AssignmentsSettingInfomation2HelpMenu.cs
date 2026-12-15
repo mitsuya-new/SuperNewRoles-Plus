@@ -173,6 +173,14 @@ public class AssignmentsSettingInfomation2HelpMenu : HelpMenuCategoryBase
         }
 
         // チーム名設定
+        bool showGhostRoles = !Mode.ModeManager.IsMode(ModeId.SuperHostRoles);
+        info.gameObject.SetActive(showGhostRoles);
+        if (!showGhostRoles)
+        {
+            ContentYBoundsMax = 0;
+            return;
+        }
+
         SetTeamNameText(info, Color.cyan, "GhostRoles");
 
         // Rolesテンプレート
@@ -239,6 +247,7 @@ public class AssignmentsSettingInfomation2HelpMenu : HelpMenuCategoryBase
         // 各モディファイア役職について処理
         foreach (var modifierRole in CustomRoleManager.AllModifiers)
         {
+            if (!Mode.SHRRoleTypes.IsModifierAvailable(modifierRole.ModifierRole)) continue;
             // 表示可否の判定
             if (!modifierRole.UseTeamSpecificAssignment)
             {
@@ -384,6 +393,7 @@ public class AssignmentsSettingInfomation2HelpMenu : HelpMenuCategoryBase
     {
         // 全体の役職リスト（人数・パーセンテージ）用のハッシュを生成
         StringBuilder sb = new();
+        sb.Append(Mode.ModeManager.IsMode(ModeId.SuperHostRoles));
         foreach (var ghostRole in RoleOptionManager.GhostRoleOptions)
         {
             sb.Append($"{ghostRole.RoleId} x{ghostRole.NumberOfCrews} ({ghostRole.Percentage}%)\n");

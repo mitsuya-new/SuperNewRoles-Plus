@@ -54,7 +54,7 @@ public static class OnboardingPopup
     // 「人の集め方」2カラム用の固定座標（_popup ローカル）。
     // タイトルが y≒2.4 付近、Back/Next ボタンが y=-3.2 にあるため、その間 (約 -2.6〜+1.7) に収まるようにする。
     private const float PlayColumnTopY = 0.4f;
-    private const float PlayColumnWidth = 6.5f;
+    private const float PlayColumnWidth = 13.5f;
     private const float PlayColumnHeight = 4.4f;
     private const float PlayFootY = -2.15f;
 
@@ -78,19 +78,10 @@ public static class OnboardingPopup
         public float BodyFontScale { get; init; } = 1f;
         public float BodyYOffset { get; init; }
         public bool CenterBody { get; init; }
-        public float LinkButtonY { get; init; } = -1.95f;
-        public LinkSpec[] Links { get; init; } = Array.Empty<LinkSpec>();
         /// <summary>単一本文の代わりに複数カラムで表示する場合。指定時は通常の <see cref="BodyKey"/> は使わない（null 推奨）。</summary>
         public OnboardingColumnLayout ColumnLayout { get; init; } = OnboardingColumnLayout.None;
         /// <summary>カラムごとの翻訳キー。順序は <see cref="ColumnLayout"/> の説明に従う（最大 4 キー）。</summary>
         public string[] BodyColumnKeys { get; init; }
-    }
-
-    // ページ下部に表示する外部リンクボタンの定義。
-    public sealed class LinkSpec
-    {
-        public string LabelKey { get; init; }
-        public string Url { get; init; }
     }
 
     // オンボーディングの全ページ定義。Render() は _currentStep を使ってこの配列から表示内容を引く。
@@ -100,18 +91,6 @@ public static class OnboardingPopup
         new Step { TitleKey = "OnboardingAboutTitle",   BodyKey = "OnboardingAboutBody", BodyFontScale = 0.76f, BodyYOffset = -0.05f },
         new Step { TitleKey = "OnboardingPlayTitle", BodyKey = null, BodyFontScale = 0.7f, BodyYOffset = 0f },
         new Step { TitleKey = "OnboardingBugReportTitle", BodyKey = null, BodyFontScale = 0.7f, BodyYOffset = 0f },
-        new Step
-        {
-            TitleKey = "OnboardingLinksTitle",
-            BodyKey  = "OnboardingLinksBody",
-            BodyFontScale = 0.75f,
-            BodyYOffset = 0.35f,
-            LinkButtonY = -1.8f,
-            Links = new[]
-            {
-                new LinkSpec { LabelKey = "OnboardingLinkWiki",    Url = "https://wiki.supernewroles.com" },
-            }
-        },
         new Step { TitleKey = "OnboardingEnjoyTitle", BodyKey = "OnboardingEnjoyBody", BodyFontScale = 1.35f, CenterBody = true },
     };
 
@@ -140,13 +119,12 @@ public static class OnboardingPopup
     private static TextMeshPro _bugReportCaptionTmp;
     private static TextMeshPro[] _flexColumnTmps = Array.Empty<TextMeshPro>();
 
-    // AnalyticsButton は実ボタンとして使わず、Next/Back/Link ボタンのテンプレートとしてだけ使う。
+    // AnalyticsButton は実ボタンとして使わず、Next/Back ボタンのテンプレートとしてだけ使う。
     private static GameObject _buttonTemplate;
     private static GameObject _nextButton;
     private static GameObject _backButton;
     private static GameObject _closeButton;
     private static TextMeshPro _nextLabel;
-    private static readonly List<GameObject> _linkButtons = new();
     private static readonly List<Transform> _animatedContentTransforms = new();
     private static readonly List<Vector3> _animatedContentBasePositions = new();
     private static readonly List<TextMeshPro> _popupAlphaTexts = new();
@@ -160,8 +138,6 @@ public static class OnboardingPopup
     private static readonly Vector3 WelcomeLogoBaseLocalPosition = new(0f, 1.85f, 0f);
 
     // テンプレートボタンの元位置と元スケール。リンクボタン配置の基準に使う。
-    private static Vector3 _buttonAnchor;
-    private static Vector3 _buttonAnchorScale;
 
     private static bool _isPageTransitioning;
     private static int _transitionDirection;
@@ -230,8 +206,6 @@ public static class OnboardingPopup
 
         // 元の OK ボタンは clone 元にする。直接使うと PassiveButton の複製/破棄が不安定になりやすい。
         _buttonTemplate = _popup.transform.Find("AnalyticsButton").gameObject;
-        _buttonAnchor = WithPopupForegroundZ(_buttonTemplate.transform.localPosition);
-        _buttonAnchorScale = _buttonTemplate.transform.localScale;
         _buttonTemplate.SetActive(false);
 
         // 背景にも PassiveButton を付けて、裏側の UI にクリックが抜けにくいようにする。
@@ -317,7 +291,7 @@ public static class OnboardingPopup
         passiveButton.OnMouseOut = new();
     }
 
-    // テンプレートから独立したボタンを作る。Next/Back/Link を同じ経路にして PassiveButton の差をなくす。
+    // テンプレートから独立したボタンを作る。Next/Back を同じ経路にして PassiveButton の差をなくす。
     private static GameObject CloneButton(string name, Vector3 localPos, Vector3 localScale, string labelKey, Action onClick)
     {
         GameObject clone = GameObject.Instantiate(_buttonTemplate, _buttonTemplate.transform.parent);
@@ -412,34 +386,6 @@ public static class OnboardingPopup
         bool isLast = _currentStep == Steps.Length - 1;
         _backButton.SetActive(!isFirst);
         _nextLabel.text = ModTranslation.GetString(isLast ? "OnboardingStart" : "OnboardingNext");
-
-        // ページごとにリンク数が違うため、リンクボタンは Render() のたびに作り直す。
-        foreach (var lb in _linkButtons)
-            if (lb != null) GameObject.Destroy(lb);
-        _linkButtons.Clear();
-
-        if (step.Links != null && step.Links.Length > 0)
-        {
-            int n = step.Links.Length;
-            // Back/Next ボタン (x = ±5) と被らないように、リンクの x 範囲を ±3.6 に収める。
-            float maxSpan = 7.2f;
-            float spacing = n > 1 ? Mathf.Min(3.4f, maxSpan / (n - 1)) : 0f;
-            float startX = -(n - 1) * spacing / 2f;
-            for (int i = 0; i < n; i++)
-            {
-                var link = step.Links[i];
-                string url = link.Url;
-                // url をローカル変数に逃がして、ラムダがループ変数を誤って参照しないようにする。
-                var linkButton = CloneButton(
-                    $"OnboardingLink_{i}",
-                    new Vector3(startX + i * spacing, step.LinkButtonY, _buttonAnchor.z),
-                    _buttonAnchorScale * 0.62f,
-                    link.LabelKey,
-                    () => OpenExternalLink(url));
-                _linkButtons.Add(linkButton);
-                RegisterAnimatedContent(linkButton.transform, linkButton.transform.localPosition);
-            }
-        }
 
         if (_currentStep == WelcomeStepIndex)
             EnsureWelcomeLogo();
@@ -623,12 +569,6 @@ public static class OnboardingPopup
         _animatedContentBasePositions.Add(baseLocalPosition);
     }
 
-    private static void OpenExternalLink(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return;
-        Constants.OpenURL(url);
-    }
-
     private static void StartPageTransition(int targetStep, int direction)
     {
         if (_isPageTransitioning) return;
@@ -692,10 +632,6 @@ public static class OnboardingPopup
 
     private static void FinishCloseTransition()
     {
-        foreach (var lb in _linkButtons)
-            if (lb != null) GameObject.Destroy(lb);
-        _linkButtons.Clear();
-
         if (_popup != null)
             GameObject.Destroy(_popup);
 
@@ -915,8 +851,6 @@ public static class OnboardingPopup
         SetButtonInputEnabled(_nextButton, enabled);
         SetButtonInputEnabled(_backButton, enabled);
         SetButtonInputEnabled(_closeButton, enabled);
-        foreach (var linkButton in _linkButtons)
-            SetButtonInputEnabled(linkButton, enabled);
     }
 
     private static void SetButtonInputEnabled(GameObject button, bool enabled)

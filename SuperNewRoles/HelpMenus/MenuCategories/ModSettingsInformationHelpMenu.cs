@@ -138,6 +138,7 @@ public class ModSettingsInformationHelpMenu : HelpMenuCategoryBase
             // カテゴリ内の各オプションを表示
             foreach (var option in category.Options)
             {
+                if (option.IsUnavailableInSHR) continue;
                 CreateOptionUI(optionsTemplate, optionsContainer.transform, option, 2.1f, ref optionYPos, ref lastY, ref contentYBoundsMax, indentWidth);
             }
 

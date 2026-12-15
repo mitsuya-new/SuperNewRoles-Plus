@@ -91,7 +91,7 @@ public static class AirshipCustom
         public static void Postfix(SpawnInMinigame __instance)
         {
             if (!MapCustomHandler.IsMapCustom(MapCustomHandler.MapCustomId.Airship) ||
-                !MapEditSettingsOptions.AirshipRandomSpawn)
+                !MapEditSettingsOptions.AirshipRandomSpawn || Mode.SHRRandomSpawn.IsAirshipEnabled)
                 return;
 
             // ランダムなスポーン位置を選択

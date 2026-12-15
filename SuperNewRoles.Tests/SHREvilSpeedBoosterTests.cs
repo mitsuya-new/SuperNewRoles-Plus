@@ -12,7 +12,7 @@ public class SHREvilSpeedBoosterTests
     {
         Assert.Equal(SHRAbilityTrigger.Shapeshift | SHRAbilityTrigger.ShapeshiftSelf,
             SHRCrewBoostAbility.TriggerFor(RoleId.EvilSpeedBooster));
-        Assert.Equal(SHRAbilityTrigger.Phantom, SHRCrewBoostAbility.TriggerFor(RoleId.EvilScientist));
+        Assert.Equal(SHRAbilityTrigger.Phantom | SHRAbilityTrigger.Pet, SHRCrewBoostAbility.TriggerFor(RoleId.EvilScientist));
         Assert.Equal(SHRAbilityTrigger.Pet, SHRCrewBoostAbility.TriggerFor(RoleId.SpeedBooster));
     }
 

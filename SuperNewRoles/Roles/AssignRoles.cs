@@ -515,6 +515,7 @@ public static class AssignRoles
         foreach (var modifierBase in allModifiers)
         {
             var modifierRoleId = modifierBase.ModifierRole;
+            if (!SHRRoleTypes.IsModifierAvailable(modifierRoleId)) continue;
             Logger.Info($"AssignModifiers: Modifier処理開始 - ModifierRole = {modifierRoleId}");
 
             var modifierRoleOption = RoleOptionManager.ModifierRoleOptions.FirstOrDefault(x => x.ModifierRoleId == modifierRoleId);

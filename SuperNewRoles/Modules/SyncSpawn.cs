@@ -21,7 +21,7 @@ public static class SyncSpawn
     {
         public static bool Prefix(SpawnInMinigame __instance, SpawnInMinigame.SpawnLocation spawnPoint)
         {
-            if (!GameSettingOptions.SyncSpawn) return true;
+            if (!GameSettingOptions.SyncSpawn || Mode.SHRRandomSpawn.IsAirshipEnabled) return true;
             if (__instance.amClosing != Minigame.CloseState.None || __instance.gotButton) return false;
             if (spawnSuccess) return true;
 
@@ -40,7 +40,7 @@ public static class SyncSpawn
         public static bool Prefix(SpawnInMinigame __instance)
         {
             if (spawnSuccess) return true;
-            if (!GameSettingOptions.SyncSpawn) return true;
+            if (!GameSettingOptions.SyncSpawn || Mode.SHRRandomSpawn.IsAirshipEnabled) return true;
             if (!__instance.gotButton)
                 __instance.LocationButtons[__instance.LocationButtons.GetRandomIndex()].ReceiveClickUp();
             return false;

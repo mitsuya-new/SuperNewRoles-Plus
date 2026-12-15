@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using BepInEx.Unity.IL2CPP.Utils.Collections;
 using HarmonyLib;
 using SuperNewRoles.CustomCosmetics;
@@ -61,6 +62,7 @@ public static class ClientOptions
     private static bool _mainMenuScreenMaskWasActive;
     private static bool _mainMenuScreenMaskDisabledByDialog;
     private static bool _isClosing;
+    private static string _saveLogTitle = "ClientOptions.SaveLog";
     private static readonly Dictionary<Material, Material> UnmaskedTextMaterials = new();
     private static readonly HashSet<Transform> ClippedScrollerInners = new();
 
@@ -132,7 +134,8 @@ public static class ClientOptions
                 ClientOptionEntry.Toggle(
                     () => "ClientOptions.NotifyHostWhenBlockedJoin",
                     () => ConfigRoles.NotifyHostWhenBlockedJoin.Value,
-                    value => ConfigRoles.NotifyHostWhenBlockedJoin.Value = value)
+                    value => ConfigRoles.NotifyHostWhenBlockedJoin.Value = value),
+                ClientOptionEntry.Button(() => _saveLogTitle, SaveLog),
             ]),
         new(
             "ClientOptions.Category.Performance",
@@ -173,6 +176,7 @@ public static class ClientOptions
         if (owner == null)
             return;
 
+        _saveLogTitle = "ClientOptions.SaveLog";
         if (_dialogObject == null)
             InitializeMenu(owner);
         else
@@ -188,6 +192,36 @@ public static class ClientOptions
         ShowCategory(_currentCategory ?? Categories[0], _currentSelectedCategory);
         DisableSpriteMasksTemporarily();
         StartDialogAnimation(Vector3.zero, Vector3.one * DialogScale, null);
+    }
+
+    private static void SaveLog()
+    {
+        try
+        {
+            string source = Path.Combine(BepInEx.Paths.BepInExRootPath, "LogOutput.log");
+            using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            string directory = Path.Combine(SuperNewRolesPlugin.BaseDirectory, "SavedLogs");
+            Directory.CreateDirectory(directory);
+            string destination = Path.Combine(directory, $"LogOutput_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}.log");
+            string temporary = destination + ".tmp";
+            try
+            {
+                using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+                    input.CopyTo(output);
+                File.Move(temporary, destination);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+            Logger.Info($"Saved log to {destination}");
+            _saveLogTitle = "ClientOptions.SaveLogSucceeded";
+        }
+        catch (Exception error)
+        {
+            Logger.Warning($"Could not save log: {error.Message}");
+            _saveLogTitle = "ClientOptions.SaveLogFailed";
+        }
     }
 
     public static void Close()

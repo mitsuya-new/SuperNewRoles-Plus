@@ -55,7 +55,7 @@ public sealed class SHRWellBehaverAbility : AbilityBase
     internal static void AttachIfSupported(ExPlayerControl player)
     {
         if (AmongUsClient.Instance?.AmHost != true || !ModeManager.IsMode(ModeId.SuperHostRoles)
-            || player?.Role != RoleId.WellBehaver || player.GetAbility<SHRWellBehaverAbility>() != null) return;
+            || !SHRRoleTypes.IsSupported(RoleId.WellBehaver) || player?.Role != RoleId.WellBehaver || player.GetAbility<SHRWellBehaverAbility>() != null) return;
         player.AttachAbility(new SHRWellBehaverAbility(), new AbilityParentRole(player, player.roleBase));
     }
 
@@ -71,7 +71,7 @@ public sealed class SHRWellBehaverAbility : AbilityBase
 
     private static Garbage FindPickup(ExPlayerControl player, int madeBy, int index)
     {
-        if (player?.Role != RoleId.WellBehaver || !SHRAbilityTriggerPatches.CanActivate(player.Player)) return null;
+        if (!SHRRoleTypes.IsSupported(RoleId.WellBehaver) || player?.Role != RoleId.WellBehaver || !SHRAbilityTriggerPatches.CanActivate(player.Player)) return null;
         var origin = player.GetTruePosition();
         return Garbage.AllGarbage.Where(trash => trash.GarbageObject != null
                 && (index < 0 || trash.Index == index && trash.MadeBy.PlayerId == madeBy)

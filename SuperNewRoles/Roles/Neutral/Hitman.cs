@@ -121,6 +121,9 @@ public class HitmanAbility : AbilityBase
 
     public override void AttachToAlls()
     {
+        SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
+        SubscribeWithAbility(MurderEvent.Instance, OnMurder);
+        SubscribeWithAbility(MeetingCloseEvent.Instance, OnMeetingClose);
         _killButtonAbility = new CustomKillButtonAbility(
             canKill: () => true,
             killCooldown: () => Data.KillCooldown,
@@ -144,8 +147,9 @@ public class HitmanAbility : AbilityBase
         Player.AttachAbility(_impostorVisionAbility, new AbilityParentAbility(this));
 
         SubscribeWithAbility(NameTextUpdateEvent.Instance, OnNameTextUpdate);
-        if (SimulateAtHost(ModeManager.IsMode(ModeId.SuperHostRoles), AmongUsClient.Instance?.AmHost == true,
-            SNRProtocolCompatibility.IsOfficialPeer(Player.PlayerId)))
+        bool shr = ModeManager.IsMode(ModeId.SuperHostRoles);
+        bool host = AmongUsClient.Instance?.AmHost == true;
+        if (shr ? SimulateAtHost(true, host, SNRProtocolCompatibility.IsOfficialPeer(Player.PlayerId)) : host)
         {
             SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
             SubscribeWithAbility(MurderEvent.Instance, OnMurder);
@@ -165,14 +169,7 @@ public class HitmanAbility : AbilityBase
     public override void AttachToLocalPlayer()
     {
         base.AttachToLocalPlayer();
-        if (!ModeManager.IsMode(ModeId.SuperHostRoles))
-        {
-            SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
-            SubscribeWithAbility(MurderEvent.Instance, OnMurder);
-            SubscribeWithAbility(MeetingCloseEvent.Instance, OnMeetingClose);
-            reSelect();
-        }
-        else if (AmongUsClient.Instance?.AmHost != true) SubscribeWithAbility(FixedUpdateEvent.Instance, UpdateClientArrow);
+        if (AmongUsClient.Instance?.AmHost != true) SubscribeWithAbility(FixedUpdateEvent.Instance, UpdateClientArrow);
         ArrowToTarget = new Arrow(Color.red);
     }
     public override void DetachToLocalPlayer()
@@ -197,23 +194,22 @@ public class HitmanAbility : AbilityBase
         if (ModeManager.IsMode(ModeId.SuperHostRoles) && !SHRClockRunning) return;
         if (HudManager.Instance == null || HudManager.Instance.IsIntroDisplayed || MeetingHud.Instance != null || ExileController.Instance != null
             || Player.IsWaitingSpawn() || SHRAntiBlackout.Active) return;
-        _timer -= Time.fixedDeltaTime;
-        if (_currentTarget == null || _currentTarget.IsDead() || _currentTarget.Data.Disconnected)
+        if (Player.AmOwner && _currentTarget?.IsAlive() == true) ArrowToTarget?.Update(_currentTarget.transform.position);
+        if (_currentTarget == null || _currentTarget == Player || _currentTarget.IsDead() || _currentTarget.Data.Disconnected)
         {
             reSelect();
             return;
         }
-        ArrowToTarget?.Update(_currentTarget.transform.position);
+        _timer -= Time.fixedDeltaTime;
         if (_timer <= 0)
         {
             IncreaseFailedCount();
-            NameText.UpdateNameInfo(Player);
             reSelect();
         }
     }
     private void OnMeetingClose(MeetingCloseEventData _)
     {
-        if (!Data.ResetTargetOnMeeting || Player.IsDead()) return;
+        if (!AmongUsClient.Instance.AmHost || !Data.ResetTargetOnMeeting || Player.IsDead()) return;
 
         // 会議でのターゲット変更は成功・失敗のどちらにも数えない。
         _timer = Data.ChangeTargetTime;
@@ -223,8 +219,7 @@ public class HitmanAbility : AbilityBase
     {
         var candidates = ExPlayerControl.ExPlayerControls.Where(p => p != Player && p.Data != null && !p.Data.Disconnected && p.IsAlive()).ToList();
         _currentTarget = candidates.Count > 0 ? ModHelpers.GetRandom(candidates) : null;
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
-            RpcSyncTarget(this, _currentTarget, _timer);
+        if (AmongUsClient.Instance?.AmHost == true) SyncMission();
     }
 
     [CustomRPC]
@@ -247,20 +242,22 @@ public class HitmanAbility : AbilityBase
         _failedCount++;
         if (Data.IsOutMission && _failedCount >= Data.OutMissionLimit)
             Player.RpcCustomDeath(CustomDeathType.Suicide);
-        RpcSyncCount();
     }
     public void OnMurder(MurderEventData data)
     {
-        if (Player.IsDead()) return;
+        if (!AmongUsClient.Instance.AmHost || Player.IsDead()) return;
         if (data.killer != Player) return;
         if (!data.resultFlags.HasFlag(MurderResultFlags.Succeeded)) return;
         if (_currentTarget == data.target)
             SuccessfulKill();
         else
+        {
             IncreaseFailedCount();
+            SyncMission();
+        }
     }
 
-    public void SuccessfulKill()
+    private void SuccessfulKill()
     {
         _timer = Data.ChangeTargetTime;
         _successCount++;
@@ -269,12 +266,10 @@ public class HitmanAbility : AbilityBase
             EndGamer.RpcEndGameWithWinner(CustomGameOverReason.HitmanWin, WinType.SingleNeutral, [Player], Hitman.Instance.RoleColor, "Hitman", string.Empty);
         }
         reSelect();
-        RpcSyncCount();
     }
-    private void RpcSyncCount()
+    private void SyncMission()
     {
-        RpcSyncCount(this, _successCount, _failedCount);
-        RpcSyncCount(this, _successCount, _failedCount, _timer);
+        RpcSyncMission(this, _successCount, _failedCount, _currentTarget?.PlayerId ?? byte.MaxValue, _timer);
     }
 
     [CustomRPC]
@@ -298,5 +293,18 @@ public class HitmanAbility : AbilityBase
         _successCount = successCount;
         _failedCount = failedCount;
         _timer = remaining;
+
+    }
+
+    [CustomRPC(HostOnly = true)]
+    public static void RpcSyncMission(HitmanAbility ability, int successCount, int failedCount, byte targetId, float timer)
+    {
+        if (ability == null) return;
+        ability._successCount = successCount;
+        ability._failedCount = failedCount;
+        ability._timer = timer;
+        ability._currentTarget = targetId == byte.MaxValue ? null : ExPlayerControl.ById(targetId);
+        if (ability.Player.AmOwner)
+            NameText.UpdateNameInfo(ability.Player);
     }
 }

@@ -146,6 +146,21 @@ internal static class SNRProtocolCompatibility
                 .ToDictionary(entry => entry.Value, entry => entry.Key));
     }
 
+    internal static Dictionary<string, byte> GetOfficialNamedOptions(byte playerId, MethodBase method, object[] args)
+    {
+        if (method.DeclaringType != typeof(CustomOptionManager)
+            || method.Name != nameof(CustomOptionManager._RpcSyncOptionsAll)
+            || !IsOfficialPeer(playerId)
+            || args[0] is not Dictionary<ushort, byte> options) return null;
+
+        var officialIds = Current.Options.GroupBy(id => id, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        return CustomOptionManager.CustomOptions.GroupBy(option => option.Id, StringComparer.Ordinal)
+            .Where(group => officialIds.Contains(group.Key) && group.Count() == 1
+                && options.ContainsKey(group.First().IndexId))
+            .ToDictionary(group => group.Key, group => options[group.First().IndexId], StringComparer.Ordinal);
+    }
+
     internal static object[] PrepareArguments(byte playerId, MethodBase method, object[] args)
     {
         if (!IsOfficialPeer(playerId)) return args;

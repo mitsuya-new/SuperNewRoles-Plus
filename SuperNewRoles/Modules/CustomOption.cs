@@ -369,8 +369,9 @@ public static class CustomOptionManager
 
 public class CustomOption
 {
-    private bool IsUnavailableInSHR => SuperNewRoles.Mode.ModeManager.IsMode(ModeId.SuperHostRoles)
-        && ((FieldInfo?.DeclaringType == typeof(SuperNewRoles.Roles.Crewmate.Santa)
+    internal bool IsUnavailableInSHR => SuperNewRoles.Mode.ModeManager.IsMode(ModeId.SuperHostRoles)
+        && (IsHiddenSHRStandardOption(FieldInfo)
+            || (FieldInfo?.DeclaringType == typeof(SuperNewRoles.Roles.Crewmate.Santa)
             && SuperNewRoles.Roles.Ability.SantaAbility.IsUnavailableSHROption(FieldInfo.Name))
             || (FieldInfo?.DeclaringType == typeof(SuperNewRoles.Roles.Impostor.Tasker)
             && FieldInfo.Name == nameof(SuperNewRoles.Roles.Impostor.Tasker.TaskerIsKillCoolTaskNow))
@@ -384,6 +385,33 @@ public class CustomOption
             && (FieldInfo.Name == nameof(SuperNewRoles.Roles.Impostor.Vampire.VampireNoDeathOnVitals)
                 || FieldInfo.Name == nameof(SuperNewRoles.Roles.Impostor.Vampire.VampireBloodstainDurationTurn)
                 || FieldInfo.Name == nameof(SuperNewRoles.Roles.Impostor.Vampire.VampireBlackBloodstains))));
+
+    private static bool IsHiddenSHRStandardOption(FieldInfo field)
+    {
+        if (field?.DeclaringType == typeof(GameSettingOptions))
+            return field.Name is nameof(GameSettingOptions.CannotTaskTrigger)
+                or nameof(GameSettingOptions.CursedTaskOption)
+                or nameof(GameSettingOptions.SyncSpawn)
+                or nameof(GameSettingOptions.ChangeReportDistance)
+                or nameof(GameSettingOptions.GuesserMinimumMeetingTime)
+                or nameof(GameSettingOptions.CustomAprilFools);
+
+        if (field?.DeclaringType == typeof(MapSettingOptions))
+            return field.Name is nameof(MapSettingOptions.DeviceOptions)
+                or nameof(MapSettingOptions.LadderCoolChangeOption)
+                or nameof(MapSettingOptions.ZiplineCoolChangeOption)
+                or nameof(MapSettingOptions.AllowSimultaneousScanTask);
+
+        return field?.DeclaringType == typeof(MapEditSettingsOptions)
+            && field.Name is (nameof(MapEditSettingsOptions.AntiTaskOverWall)
+                or nameof(MapEditSettingsOptions.ModifyGapRoomOneWayShadow)
+                or nameof(MapEditSettingsOptions.TheFungleAdditionalAdmin)
+                or nameof(MapEditSettingsOptions.TheFunglePowerOutageSabotage)
+                or nameof(MapEditSettingsOptions.TheFungleHideSporeMask)
+                or nameof(MapEditSettingsOptions.TheFungleZiplineOption)
+                or nameof(MapEditSettingsOptions.TheFungleMushroomMixupOption));
+    }
+
     public CustomOptionBaseAttribute Attribute { get; }
     public FieldInfo FieldInfo { get; }
     public string Name { get; }
@@ -1949,6 +1977,8 @@ public partial class FileOptionStorage : IOptionStorage
         }
     }
 
+    private static readonly string PartTimerDeathTurnId = ComputeMD5Hash.Compute("PartTimerDeathTurn");
+
     private static Dictionary<string, byte> ReadOptions(BinaryReader reader)
     {
         int optionCount = PresetRawDataLimits.ReadCount(reader, PresetRawDataLimits.MaxOptions, "option count");
@@ -1957,7 +1987,9 @@ public partial class FileOptionStorage : IOptionStorage
         for (int i = 0; i < optionCount; i++)
         {
             string id = PresetRawDataLimits.ReadOptionId(reader);
-            options[id] = reader.ReadByte();
+            byte selection = reader.ReadByte();
+            // 無職期限は旧プリセットとの互換性のため、ファイル上ではターン数を保持する。
+            options[id] = id == PartTimerDeathTurnId && selection > 0 ? (byte)(selection - 1) : selection;
         }
 
         return options;
@@ -1969,10 +2001,13 @@ public partial class FileOptionStorage : IOptionStorage
         writer.Write(optionsList.Count);
 
         foreach (var option in optionsList)
-        {
-            writer.Write(option.Id);
-            writer.Write((byte)option.MySelection);
-        }
+            WriteOption(writer, option.Id, option.MySelection);
+    }
+
+    private static void WriteOption(BinaryWriter writer, string id, byte selection)
+    {
+        writer.Write(id);
+        writer.Write(id == PartTimerDeathTurnId ? (byte)(selection + 1) : selection);
     }
 
     private static void WriteChecksum(BinaryWriter writer)

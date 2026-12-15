@@ -46,6 +46,7 @@ public static class SHRRoleAssignment
     public static void Begin()
     {
         SHRSpawnPositionGuard.Clear();
+        SHRRandomSpawn.Clear();
         SHRResetTransport.Clear();
         SHRRoleTypeUpdater.Clear();
         assignmentGeneration++;
@@ -276,7 +277,7 @@ public static class SHRRoleAssignment
     private static void PrepareInitialIntro(PlayerControl viewer, PlayerControl[] players)
     {
         InitializingViewers.Add(viewer.PlayerId);
-        var messages = players.Where(p => !p.AmOwner)
+        var messages = players.Where(p => !p.AmOwner && p != viewer)
             .Select(subject => IntroMessage(writer => SHRMeetingChat.WriteInitialRoleState(writer, viewer, subject, true))).ToArray();
         SendIntroMessages(viewer, messages);
         Logger.Info($"Intro prepared before roles viewer={viewer.PlayerId}", "SHR.Assign");

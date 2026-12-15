@@ -23,11 +23,26 @@ internal sealed class SHRPetViewCache
     internal void Clear() => sent.Clear();
 }
 
+internal sealed class SHRPetValueCache
+{
+    private readonly Dictionary<uint, string> values = new();
+    internal string Get(uint subject) => values.TryGetValue(subject, out var pet) ? pet : "";
+    internal string GetOrInitialize(uint subject, Func<string> read)
+    {
+        if (values.TryGetValue(subject, out var pet)) return pet;
+        values[subject] = pet = read() ?? "";
+        return pet;
+    }
+    internal void Record(uint subject, string pet) => values[subject] = pet ?? "";
+    internal void Clear() => values.Clear();
+}
+
 public static class SHRPets
 {
     private const string DefaultPet = "pet_test";
     private static readonly Dictionary<byte, (PlayerControl Player, string Original)> Granted = new();
     private static readonly SHRPetViewCache Sent = new();
+    private static readonly SHRPetValueCache CurrentPets = new();
     private static bool active;
     private static float nextUpdate;
 
@@ -43,7 +58,7 @@ public static class SHRPets
         foreach (var player in PlayerControl.AllPlayerControls)
         {
             if (player?.Data == null || player.Data.Disconnected) continue;
-            string original = player.Data.DefaultOutfit.PetId;
+            string original = CurrentPets.GetOrInitialize(player.NetId, () => player.Data.DefaultOutfit.PetId);
             if (!NeedsPet(original)) continue;
             Granted[player.PlayerId] = (player, original);
             SetPetImmediately(player, DefaultPet);
@@ -57,12 +72,23 @@ public static class SHRPets
 
     private static void SetPetImmediately(PlayerControl player, string pet)
     {
+        CurrentPets.Record(player.NetId, pet);
         player.RpcSetPet(pet);
         player.Data.UpdatePet(pet);
         player.SetPet(pet, player.Data.DefaultOutfit.ColorId);
     }
 
     private static string RealPet(PlayerControl player) => SHRCamouflagerController.OriginalPet(player) ?? "";
+
+    internal static string CurrentPet(PlayerControl player) => player == null ? "" : CurrentPets.Get(player.NetId);
+
+    private static void ObservePet(PlayerControl player, string pet)
+    {
+        if (player == null) return;
+        if (player.CurrentOutfitType == PlayerOutfitType.Default || SHRCamouflagerController.Applying)
+            CurrentPets.Record(player.NetId, pet);
+        Invalidate(player);
+    }
 
     internal static void Invalidate(PlayerControl player)
     {
@@ -95,23 +121,35 @@ public static class SHRPets
 
     private sealed class PetSerializationScope : IDisposable
     {
-        private readonly List<(NetworkedPlayerInfo.PlayerOutfit Outfit, string Pet)> originals = new();
+        private readonly NetworkedPlayerInfo data;
+        private readonly Il2CppSystem.Collections.Generic.Dictionary<PlayerOutfitType, NetworkedPlayerInfo.PlayerOutfit> original;
 
         internal PetSerializationScope(PlayerControl subject, PlayerControl viewer)
         {
             string pet = PetForViewer(subject == viewer, RealPet(subject));
-            var seen = new HashSet<IntPtr>();
-            foreach (var outfit in subject.Data.Outfits.Values)
+            data = subject.Data;
+            original = data.Outfits;
+            var replacements = new Il2CppSystem.Collections.Generic.Dictionary<PlayerOutfitType, NetworkedPlayerInfo.PlayerOutfit>();
+            foreach (var entry in original)
             {
-                if (outfit == null || !seen.Add(outfit.Pointer)) continue;
-                originals.Add((outfit, outfit.PetId));
-                outfit.PetId = pet;
+                var outfit = entry.Value;
+                if (outfit == null) { replacements[entry.Key] = null; continue; }
+                replacements[entry.Key] = new NetworkedPlayerInfo.PlayerOutfit
+                {
+                    PlayerName = outfit.PlayerName, ColorId = outfit.ColorId,
+                    HatId = outfit.HatId, SkinId = outfit.SkinId, VisorId = outfit.VisorId,
+                    NamePlateId = outfit.NamePlateId, PetId = pet,
+                    HatSequenceId = outfit.HatSequenceId, PetSequenceId = outfit.PetSequenceId,
+                    SkinSequenceId = outfit.SkinSequenceId, VisorSequenceId = outfit.VisorSequenceId,
+                    NamePlateSequenceId = outfit.NamePlateSequenceId
+                };
             }
+            data.Outfits = replacements;
         }
 
         public void Dispose()
         {
-            foreach (var original in originals) original.Outfit.PetId = original.Pet;
+            data.Outfits = original;
         }
     }
 
@@ -158,14 +196,17 @@ public static class SHRPets
         if (AmongUsClient.Instance?.AmHost == true)
             foreach (var entry in Granted.Values)
                 if (entry.Player?.Data != null && !entry.Player.Data.Disconnected
-                    && entry.Player.Data.DefaultOutfit.PetId == DefaultPet)
+                    && CurrentPet(entry.Player) == DefaultPet)
+                {
+                    CurrentPets.Record(entry.Player.NetId, entry.Original);
                     entry.Player.RpcSetPet(entry.Original ?? "");
+                }
         Granted.Clear();
         if (restoreVisibility && AmongUsClient.Instance?.AmHost == true)
             foreach (var player in PlayerControl.AllPlayerControls)
                 if (player?.Data != null && !player.Data.Disconnected)
                 {
-                    SetPetImmediately(player, player.Data.DefaultOutfit.PetId ?? "");
+                    SetPetImmediately(player, CurrentPet(player));
                     player.cosmetics?.SetPetVisible(true);
                 }
     }
@@ -174,7 +215,19 @@ public static class SHRPets
     public static class UpdatePatch { public static void Postfix() => Update(); }
 
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.SetPet), new[] { typeof(string), typeof(int) })]
-    public static class PetPatch { public static void Postfix(PlayerControl __instance) => Invalidate(__instance); }
+    public static class PetPatch { public static void Postfix(PlayerControl __instance, string petId) => ObservePet(__instance, petId); }
+
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]
+    public static class JoinedPatch
+    {
+        public static void Prefix()
+        {
+            active = false;
+            Granted.Clear();
+            Sent.Clear();
+            CurrentPets.Clear();
+        }
+    }
 
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.Shapeshift))]
     public static class ShapePatch { public static void Postfix(PlayerControl __instance) => Invalidate(__instance); }

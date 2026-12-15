@@ -434,10 +434,29 @@ public static class CustomRPCManager
             if (peer != null)
             {
                 if (!SNRProtocolCompatibility.CanSendRpc(peer.PlayerId, rpcId)) return;
+                var namedOptions = SNRProtocolCompatibility.GetOfficialNamedOptions(peer.PlayerId, method, args);
                 args = SNRProtocolCompatibility.PrepareArguments(peer.PlayerId, method, args);
                 if (args == null) return;
+                if (namedOptions != null)
+                {
+                    var indexedOptions = (Dictionary<ushort, byte>)args[0];
+                    var profile = SNRProtocolCompatibility.Current;
+                    foreach (ushort index in indexedOptions.Keys.ToArray())
+                        if (namedOptions.ContainsKey(profile.Options[index]))
+                            indexedOptions.Remove(index);
+                    WriteRpcTo(method, instance, args, targetClientId, rpcId);
+                    var syncOption = typeof(CustomOptionManager).GetMethod(nameof(CustomOptionManager.RpcSyncOption));
+                    foreach (var option in namedOptions)
+                        SendRpcTo(syncOption, null, new object[] { option.Key, option.Value }, targetClientId);
+                    return;
+                }
             }
         }
+        WriteRpcTo(method, instance, args, targetClientId, rpcId);
+    }
+
+    private static void WriteRpcTo(MethodBase method, object? instance, object[] args, int targetClientId, int rpcId)
+    {
         // RPC送信の準備
         var writer = AmongUsClient.Instance.StartRpcImmediately(PlayerControl.LocalPlayer.NetId, SNRRpcId, SendOption.Reliable, targetClientId);
         int payloadStart = writer.Position;

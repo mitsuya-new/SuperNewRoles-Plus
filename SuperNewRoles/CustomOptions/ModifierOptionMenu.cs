@@ -23,10 +23,15 @@ public static class ModifierOptionMenu
 
     private static List<GameObject> assignFilterEditMenuLeftButtons = new();
     private static readonly string[] ButtonRoleTypes = { "Impostor", "Neutral", "Crewmate" };
+    private static bool builtForSHR;
 
     public static void ShowModifierOptionMenu()
     {
-        if (ModifierOptionMenuObjectData.Instance?.StandardOptionMenu == null)
+        var existingMenu = ModifierOptionMenuObjectData.Instance?.StandardOptionMenu;
+        bool shrMode = Mode.ModeManager.IsMode(ModeId.SuperHostRoles);
+        if (existingMenu != null && builtForSHR != shrMode)
+            UnityEngine.Object.Destroy(existingMenu);
+        if (existingMenu == null || builtForSHR != shrMode)
             Initialize();
         ModifierOptionMenuObjectData.Instance.StandardOptionMenu.SetActive(true);
     }
@@ -39,6 +44,7 @@ public static class ModifierOptionMenu
             Vector3.one);
         new ModifierOptionMenuObjectData(menu);
 
+        builtForSHR = Mode.ModeManager.IsMode(ModeId.SuperHostRoles);
         GenerateCategoryButtons();
     }
 
@@ -53,6 +59,7 @@ public static class ModifierOptionMenu
         }
         foreach (var modifier in RoleOptionManager.ModifierRoleOptions)
         {
+            if (!Mode.SHRRoleTypes.IsModifierAvailable(modifier.ModifierRoleId)) continue;
             if (CustomRoleManager.TryGetModifierById(modifier.ModifierRoleId, out var modifierData) && modifierData.HiddenOption)
                 continue;
             GenerateRoleDetailButton(new ModifierOptionMenuObjectData.ModifierCategoryDataModifier(modifier), index++);

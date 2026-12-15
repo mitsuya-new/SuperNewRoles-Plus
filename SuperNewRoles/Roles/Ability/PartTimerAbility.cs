@@ -16,6 +16,8 @@ public class PartTimerAbility : TargetCustomButtonBase
     public PartTimerData _data { get; private set; }
     private int _deathTurn;
     internal int DeathTurnsRemaining => _deathTurn;
+    private int _lastWrapUpMeeting = -1;
+    private ExPlayerControl _employerAtWrapUp;
     public ExPlayerControl _employer { get; private set; }
     public ExPlayerControl Employer { get { return _employer != null && _employer != Player ? _employer : null; } set { _employer = value; } }
     private bool _isEmployed => Employer != null;
@@ -37,16 +39,14 @@ public class PartTimerAbility : TargetCustomButtonBase
     public override void AttachToLocalPlayer()
     {
         base.AttachToLocalPlayer();
-        if (!ModeManager.IsMode(ModeId.SuperHostRoles)) SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
         SubscribeWithAbility(NameTextUpdateVisiableEvent.Instance, OnNameTextUpdateVisiable);
     }
 
     public override void AttachToAlls()
     {
         base.AttachToAlls();
+        SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
         SubscribeWithAbility(NameTextUpdateEvent.Instance, OnNameTextUpdate);
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
-            SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
     }
 
     private void OnNameTextUpdateVisiable(NameTextUpdateVisiableEventData data)
@@ -106,7 +106,15 @@ public class PartTimerAbility : TargetCustomButtonBase
     private void OnWrapUp(WrapUpEventData data)
     {
         bool shr = ModeManager.IsMode(ModeId.SuperHostRoles);
-        if (!RunsMeetingLogic(shr, AmongUsClient.Instance?.AmHost == true, Player.AmOwner)) return;
+        if (!shr)
+        {
+            if (AmongUsClient.Instance?.AmHost != true || _lastWrapUpMeeting == MeetingStartEvent.MeetingCount) return;
+            _lastWrapUpMeeting = MeetingStartEvent.MeetingCount;
+            _employerAtWrapUp = Employer;
+            if (!_isEmployed && Player.IsAlive()) SetUnemployedAfterMeeting(_deathTurn - 1);
+            return;
+        }
+        if (AmongUsClient.Instance?.AmHost != true) return;
         if (!Player.IsAlive()) return;
 
         bool employerDied = Employer != null && Employer.IsDead();
@@ -132,7 +140,31 @@ public class PartTimerAbility : TargetCustomButtonBase
             }
         }
 
-        // NameTextを更新
+    }
+
+    internal void OnMeetingContinued()
+    {
+        var employer = _employerAtWrapUp;
+        _employerAtWrapUp = null;
+        if (employer != null && Employer == employer && employer.IsDead())
+            SetUnemployedAfterMeeting(_data.deathTurn);
+    }
+
+    private void SetUnemployedAfterMeeting(int remainingTurns)
+    {
+        RpcSetUnemployed(remainingTurns);
+        if (remainingTurns <= 0 && Player.IsAlive())
+            Player.RpcCustomDeath(CustomDeathType.SuicideSecrets);
+    }
+
+    [CustomRPC(HostOnly = true)]
+    public void RpcSetUnemployed(int remainingTurns)
+    {
+        var previousEmployer = Employer;
+        Employer = null;
+        _deathTurn = remainingTurns;
+        if (previousEmployer?.Player != null)
+            NameText.UpdateNameInfo(previousEmployer);
         NameText.UpdateNameInfo(Player);
     }
 

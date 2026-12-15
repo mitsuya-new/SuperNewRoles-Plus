@@ -5,7 +5,7 @@
 
 > [!WARNING]
 > これはSuperNewRoles公式とは何の関係もありません。
-> SuperNewRoles公式のフォークです。
+> SuperNewRolesのフォークです。
 >部屋を建てる際はSuperNewRolesTokyo鯖を使用しないでください。
 
 ## バグ報告について

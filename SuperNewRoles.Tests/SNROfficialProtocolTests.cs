@@ -15,22 +15,22 @@ namespace SuperNewRoles.Tests;
 
 public class SNROfficialProtocolTests
 {
-    private static OfficialSNRProtocol Profile => SNRProtocolCompatibility.LoadProfile("3.3.0.6");
+    private static OfficialSNRProtocol Profile => SNRProtocolCompatibility.LoadProfile("3.3.0.7");
 
     [Fact]
     public void CurrentAlphaBuildHasTheMatchingOfficialReleaseProfile()
     {
-        Assert.Equal("3.3.0.6", VersionInfo.CompatibilityVersion);
-        Assert.Equal("3.3.0.6α", VersionInfo.VersionString);
+        Assert.Equal("3.3.0.7", VersionInfo.CompatibilityVersion);
+        Assert.Equal("3.3.0.7α", VersionInfo.VersionString);
         Assert.Equal(VersionInfo.CompatibilityVersion, Profile.Version);
-        Assert.Equal("18d829fe6979788195889dd3746c2896", Profile.Hash);
+        Assert.Equal("b286d29214661fe3ea40de4ab4cc5f38", Profile.Hash);
     }
 
     [Theory]
     [InlineData("3.3.0.0")]
     [InlineData("3.3.0.4")]
     [InlineData("3.3.0.5")]
-    [InlineData("3.3.0.7")]
+    [InlineData("3.3.0.6")]
     public void IdenticalRpcNumbersDoNotAllowAnotherRelease(string version)
     {
         Assert.False(Profile.Recognizes(version, Profile.Hash, Profile.RpcMap));
@@ -53,7 +53,7 @@ public class SNROfficialProtocolTests
     {
         var profile = Profile;
         Assert.NotNull(profile);
-        Assert.Equal(190, profile.RpcMethods.Count);
+        Assert.Equal(194, profile.RpcMethods.Count);
         string signature = string.Concat(profile.RpcMethods.OrderBy(entry => entry.Key)
             .Select(entry => entry.Key.ToString(CultureInfo.InvariantCulture) + ":" + entry.Value + ";"));
         Assert.Equal(profile.RpcMap, Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(signature))).ToLowerInvariant());
@@ -69,10 +69,8 @@ public class SNROfficialProtocolTests
             .ToDictionary(CustomRPCManager.GetDeterministicRpcId, CustomRPCManager.GetStableMethodSignature);
         Assert.True(Profile.Matches(methods));
         Assert.True(methods.Count > Profile.RpcMethods.Count);
-        var legacy = typeof(HitmanAbility).GetMethod(nameof(HitmanAbility.RpcSyncCount),
-            new[] { typeof(HitmanAbility), typeof(int), typeof(int) });
-        Assert.NotNull(legacy);
-        Assert.Contains(CustomRPCManager.GetDeterministicRpcId(legacy!), Profile.RpcMethods.Keys);
+        var mission = typeof(HitmanAbility).GetMethod(nameof(HitmanAbility.RpcSyncMission));
+        Assert.Contains(CustomRPCManager.GetDeterministicRpcId(mission!), Profile.RpcMethods.Keys);
     }
 
     [Fact]
@@ -90,10 +88,10 @@ public class SNROfficialProtocolTests
     public void AdvertisementPassesTheOfficialVersionHashAndRpcChecks()
     {
         var profile = Profile;
-        var message = SNRProtocolCompatibility.Advertisement(profile, "3.3.0.6α", "fork-hash", "fork-map");
-        Assert.Equal(SyncErrorType.NotMismatch, SyncVersion.ValidateCompatibility(profile.Version, "3.3.0.6",
+        var message = SNRProtocolCompatibility.Advertisement(profile, "3.3.0.7α", "fork-hash", "fork-map");
+        Assert.Equal(SyncErrorType.NotMismatch, SyncVersion.ValidateCompatibility(profile.Version, "3.3.0.7",
             profile.Hash, message.Hash, profile.RpcMap, message.RpcMap, true));
-        Assert.Equal(SyncErrorType.NotMismatch, SNRProtocolCompatibility.Validate(profile, "3.3.0.6",
+        Assert.Equal(SyncErrorType.NotMismatch, SNRProtocolCompatibility.Validate(profile, "3.3.0.7",
             profile.Hash, profile.RpcMap, "", "fork-map", true));
     }
 

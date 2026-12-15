@@ -48,6 +48,7 @@ public class FalseChargesAbility : TargetCustomButtonBase
     private readonly FalseChargesData _data;
 
     private int _turn;
+    private int _lastWrapUpMeeting = -1;
     private PlayerControl _target;
 
     public FalseChargesAbility(FalseChargesData data)
@@ -55,17 +56,11 @@ public class FalseChargesAbility : TargetCustomButtonBase
         _data = data;
     }
 
-    public override void AttachToLocalPlayer()
-    {
-        base.AttachToLocalPlayer();
-        if (!ModeManager.IsMode(ModeId.SuperHostRoles)) SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
-    }
-
     public override void AttachToAlls()
     {
         base.AttachToAlls();
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
-            SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
+        SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
+        SubscribeWithAbility(AdditionalMeetingExileEvent.Instance, OnAdditionalExile);
     }
 
     internal bool TryUseSHR(ExPlayerControl target = null)
@@ -81,9 +76,21 @@ public class FalseChargesAbility : TargetCustomButtonBase
     {
         Logger.Info($"OnWrapUp: {data.exiled?.PlayerId ?? 255} {_target?.PlayerId ?? 255}");
         _turn--;
+        _lastWrapUpMeeting = MeetingStartEvent.MeetingCount;
+        CheckExile(data.exiled, _turn);
+    }
+
+    private void OnAdditionalExile(WrapUpEventData data)
+    {
+        int remainingTurns = _lastWrapUpMeeting == MeetingStartEvent.MeetingCount ? _turn : _turn - 1;
+        CheckExile(data.exiled, remainingTurns);
+    }
+
+    private void CheckExile(NetworkedPlayerInfo exiled, int remainingTurns)
+    {
         // 追放されたプレイヤーがいる場合
-        if (data.exiled == null || data.exiled.PlayerId != _target?.PlayerId) return;
-        if (_turn >= 0)
+        if (exiled == null || exiled.PlayerId != _target?.PlayerId) return;
+        if (remainingTurns >= 0 && AmongUsClient.Instance.AmHost)
         {
             EndGamer.RpcEndGameWithWinner(CustomGameOverReason.FalseChargesWin, WinType.SingleNeutral, [Player], FalseCharges.Instance.RoleColor, "FalseCharges", string.Empty);
         }

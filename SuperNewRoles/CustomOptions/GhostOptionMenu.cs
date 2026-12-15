@@ -99,6 +99,12 @@ public static class GhostOptionMenu
             GameObject.Destroy(data.InnerScroll.transform.GetChild(i).gameObject);
         }
         data.GhostRoleButtonDictionary.Clear();
+        if (Mode.ModeManager.IsMode(ModeId.SuperHostRoles))
+        {
+            data.Scroller.ContentYBounds.max = 0f;
+            return;
+        }
+
         var ghostRoleOptions = RoleOptionManager.GhostRoleOptions;
         int index = 0;
         foreach (var ghostRoleOption in ghostRoleOptions)

@@ -64,9 +64,12 @@ public static class RandomSpawn
         player.NetTransform.RpcSnapTo(position);
     }
 
+    internal static Vector2[] GetSHRLocations() => PolusHandler.IsPolusSpawnType(SpawnTypeOptions.Random) ? PolusRandomData.SpawnPositions
+        : FungleHandler.IsFungleSpawnType(SpawnTypeOptions.Random) ? FungleRandomData.SpawnPositions : null;
+
     private static void TriggerRandomSpawnForMap(MapRandomSpawnData mapData)
     {
-        if (!MapCustomHandler.IsMapCustom(mapData.MapId, false) || !mapData.IsRandomSpawnTypeEnabled(SpawnTypeOptions.Random))
+        if (Mode.ModeManager.IsMode(ModeId.SuperHostRoles) || !MapCustomHandler.IsMapCustom(mapData.MapId, false) || !mapData.IsRandomSpawnTypeEnabled(SpawnTypeOptions.Random))
         {
             return;
         }

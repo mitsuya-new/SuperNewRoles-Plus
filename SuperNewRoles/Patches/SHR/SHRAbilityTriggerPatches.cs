@@ -24,9 +24,11 @@ public static class SHRAbilityTriggerPatches
     }
 
     internal static bool CanActivate(PlayerControl player, bool allowVentInput = false)
-        => IsHostMode && !SHRAntiBlackout.Active && !SHRBalancerMeeting.Active && AmongUsClient.Instance.GameState == InnerNetClient.GameStates.Started
-            && !AmongUsClient.Instance.IsGameOver && MeetingHud.Instance == null && ExileController.Instance == null
-            && SHRGameLifecycle.IsReady
+        => IsHostMode && CanUseAbilityInput(player, allowVentInput);
+
+    private static bool CanUseAbilityInput(PlayerControl player, bool allowVentInput = false)
+        => ModeManager.IsMode(ModeId.SuperHostRoles) && SHRGameLifecycle.IsReady
+            && !SHRAntiBlackout.Active && !SHRBalancerMeeting.Active && MeetingHud.Instance == null && ExileController.Instance == null
             && player != null && player.Data != null && !player.Data.IsDead && !player.Data.Disconnected
             && !SHRVentTrapEffects.IsStunned(player) && !SHRJumpDancerAbility.IsJumping(player)
             && ((ExPlayerControl)player).GetAbility<SHRVentTrapperAbility>()?.Planting != true
@@ -52,8 +54,19 @@ public static class SHRAbilityTriggerPatches
     {
         public static void Postfix(PlayerControl __instance)
         {
-            if (!IsHostMode || !__instance.AmOwner || !__instance.petting) return;
-            HandlePet(__instance);
+            if (!__instance.AmOwner || !__instance.petting || !CanUseAbilityInput(__instance)) return;
+
+            ExPlayerControl player = __instance;
+            if (player?.Role == RoleId.EvilScientist
+                && player.GetAbility<InvisibleAbility>() is { } invisible && invisible.actionButton != null)
+            {
+                __instance.MyPhysics.RpcCancelPet();
+                __instance.MyPhysics.CancelPet();
+                invisible.OnClickEvent();
+                return;
+            }
+
+            if (IsHostMode) HandlePet(__instance);
         }
     }
 

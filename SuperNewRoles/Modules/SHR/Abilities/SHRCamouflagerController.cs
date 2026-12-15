@@ -22,6 +22,7 @@ public sealed class SHRCamouflagerController
     private static readonly Dictionary<byte, Appearance> Players = new();
     private static PlayerControl template;
     private static NetworkedPlayerInfo.PlayerOutfit original;
+    private static string originalPet;
     private static bool randomColors;
     private static int[] originalColors = Array.Empty<int>();
     internal static bool Applying { get; private set; }
@@ -88,10 +89,11 @@ public sealed class SHRCamouflagerController
     {
         template = PlayerControl.LocalPlayer;
         var outfit = template.Data.DefaultOutfit;
+        originalPet = SHRPets.CurrentPet(template);
         original = new NetworkedPlayerInfo.PlayerOutfit
         {
             PlayerName = outfit.PlayerName, ColorId = outfit.ColorId, HatId = outfit.HatId,
-            SkinId = outfit.SkinId, VisorId = outfit.VisorId, PetId = outfit.PetId
+            SkinId = outfit.SkinId, VisorId = outfit.VisorId, PetId = originalPet
         };
         Players.Clear();
         randomColors = ability.ChangeColorType == 2;
@@ -229,7 +231,7 @@ public sealed class SHRCamouflagerController
                 SetCosmeticImmediately(template, RpcCalls.SetHatStr, original.HatId);
                 SetCosmeticImmediately(template, RpcCalls.SetSkinStr, original.SkinId);
                 SetCosmeticImmediately(template, RpcCalls.SetVisorStr, original.VisorId);
-                SetCosmeticImmediately(template, RpcCalls.SetPetStr, original.PetId);
+                SetCosmeticImmediately(template, RpcCalls.SetPetStr, originalPet);
             }
             if (randomColors)
                 foreach (var state in Players.Values)
@@ -250,6 +252,7 @@ public sealed class SHRCamouflagerController
             Players.Clear();
             template = null;
             original = null;
+            originalPet = null;
             randomColors = false;
             originalColors = Array.Empty<int>();
         }
@@ -270,7 +273,7 @@ public sealed class SHRCamouflagerController
         ? original.PlayerName : player.Data.PlayerName;
 
     internal static string OriginalPet(PlayerControl player) => IsActive && player == template && original != null
-        ? original.PetId : player.Data.DefaultOutfit.PetId;
+        ? originalPet : SHRPets.CurrentPet(player);
 
     private static void StopAll()
     {

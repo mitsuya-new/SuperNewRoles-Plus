@@ -1,4 +1,5 @@
 using AmongUs.GameOptions;
+using SuperNewRoles.Modules;
 using SuperNewRoles.Roles;
 using SuperNewRoles.Roles.Impostor;
 using SuperNewRoles.Roles.Crewmate;
@@ -29,6 +30,11 @@ public static class SHRRoleTypes
 
     public static bool IsSupported(RoleId role) => HasImplementedSupport(role);
 
+    internal static bool IsModifierAvailable(ModifierRoleId modifier)
+        => !ModeManager.IsMode(ModeId.SuperHostRoles)
+            || modifier is not (ModifierRoleId.ModifierHawk or ModifierRoleId.RulerModifier
+                or ModifierRoleId.JumboModifier or ModifierRoleId.ModifierHauntedWolf);
+
     public static RoleTypes? GetInitialRole(RoleId role) => role switch
     {
         RoleId.RemoteSheriff => RoleTypes.Shapeshifter,
@@ -40,7 +46,6 @@ public static class SHRRoleTypes
         RoleId.Technician => RoleTypes.Engineer,
         RoleId.SpeedBooster or RoleId.Lighter or RoleId.Clergy or RoleId.Moving or RoleId.NiceTeleporter or RoleId.WiseMan or RoleId.Pteranodon => RoleTypes.Engineer,
         RoleId.Doorr => RoleTypes.Phantom,
-        RoleId.WellBehaver => RoleTypes.Phantom,
         RoleId.NiceRedRidingHood => RoleTypes.Crewmate,
         RoleId.NiceScientist => RoleTypes.Phantom,
         _ when SHRHackerMadmateAbility.Supports(role) => SHRHackerMadmateAbility.InitialRole(role),

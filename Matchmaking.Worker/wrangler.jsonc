@@ -1,0 +1,23 @@
+{
+  "name": "snr-plus-rooms",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "send_metrics": false,
+  "ratelimits": [
+    {
+      "name": "READ_RATE_LIMITER",
+      "namespace_id": "330630",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "snr-plus-rooms",
+      "database_id": "84ecf6db-b509-4031-863e-5996db3d2b77",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["0 * * * *"] }
+}

@@ -226,7 +226,7 @@ public static class SHRPlayerOptions
         }
         float kill = UnityEngine.Mathf.Max(0.001f, ex.GetAbility<SHRBansheeAbility>()?.KillInputRemaining ?? killCooldown ?? KillCooldown(ex));
         options.SetFloat(FloatOptionNames.KillCooldown, resetKill ? kill * 2f : kill);
-        if (SHRNeutralActionAbility.Supports(ex.Role) || SHRBatchRoleAbility.HasPhantom(ex.Role) || ex.Role is RoleId.Banshee or RoleId.Conjurer or RoleId.Doorr or RoleId.WellBehaver or RoleId.EvilScientist or RoleId.NiceScientist or RoleId.Rocket or RoleId.Pusher or RoleId.Nun or RoleId.EvilHacker or RoleId.BlackHatHacker or RoleId.WaveCannonJackal)
+        if (SHRNeutralActionAbility.Supports(ex.Role) || SHRBatchRoleAbility.HasPhantom(ex.Role) || ex.Role is RoleId.Banshee or RoleId.Conjurer or RoleId.Doorr or RoleId.EvilScientist or RoleId.NiceScientist or RoleId.Rocket or RoleId.Pusher or RoleId.Nun or RoleId.EvilHacker or RoleId.BlackHatHacker or RoleId.WaveCannonJackal)
             options.SetFloat(FloatOptionNames.PhantomCooldown, UnityEngine.Mathf.Max(0.001f, abilityCooldown ?? AbilityCooldown(ex)));
         if (ex.Role == RoleId.RemoteSheriff)
         {

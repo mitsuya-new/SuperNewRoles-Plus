@@ -64,12 +64,13 @@ public class ShermansServantAbility : AbilityBase
         Player.AttachAbility(_playerArrowsAbility, new AbilityParentAbility(this));
         Player.AttachAbility(_knowOtherAbility, new AbilityParentAbility(this));
 
-        SubscribeWithAbility(WrapUpEvent.Instance, OnWrapUp);
         if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
             SubscribeWithAbility(FixedUpdateEvent.Instance, OnFixedUpdate);
+        SubscribeWithAbility(MeetingStartEvent.Instance, _ => EndMeetingTransform());
+        SubscribeWithAbility(WrapUpEvent.Instance, _ => EndMeetingTransform());
     }
 
-    private void OnWrapUp(WrapUpEventData data)
+    private void EndMeetingTransform()
     {
         if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost != true) return;
         if (_isTransformed)

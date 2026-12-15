@@ -26,12 +26,12 @@ public class SHRWellBehaverTests
         => Assert.Equal(expected, SHRWellBehaverAbility.Visible(publicTrash, viewerRole));
 
     [Fact]
-    public void RegisteredWellBehaverUsesPhantomOnlyForPickup()
+    public void WellBehaverIsAvailableOnlyOutsideSHR()
     {
-        Assert.True(SHRRoleTypes.HasImplementedSupport(RoleId.WellBehaver));
-        Assert.Equal(RoleTypes.Phantom, SHRRoleTypes.GetInitialRole(RoleId.WellBehaver));
-        Assert.True(SHRSamuraiRestrictions.RejectSabotage(RoleId.WellBehaver, true));
-        Assert.True(SHRSamuraiRestrictions.RejectVent(RoleId.WellBehaver, true, VentilationSystem.Operation.Enter));
+        Assert.False(SHRRoleTypes.IsSupported(RoleId.WellBehaver));
+        Assert.Null(SHRRoleTypes.GetInitialRole(RoleId.WellBehaver));
+        Assert.False(SHRRoleTypes.ShouldShowInSettings(RoleId.WellBehaver, shrMode: true));
+        Assert.True(SHRRoleTypes.ShouldShowInSettings(RoleId.WellBehaver, shrMode: false));
     }
 
     [Fact]

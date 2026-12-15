@@ -81,8 +81,8 @@ public static class MainMenuLogos
 public static class VersionTextHandler
 {
     private const string ModColor = "#a6d289";
-    private const float VersionTextScale = 1.5f;
-    private const float CredentialsTextScale = 2.0f;
+    private const float VersionTextScale = 1.8f;
+    private const float CredentialsTextScale = 2.4f;
     [HarmonyPatch(typeof(VersionShower), nameof(VersionShower.Start))]
     private static class VersionShowerPatch
     {
@@ -108,7 +108,7 @@ public static class VersionTextHandler
         {
             var credentials = GameObject.Instantiate(instance.text);
             credentials.transform.SetPositionAndScale(
-                new Vector3(2, -0.3f, 0),
+                new Vector3(2, -0.55f, 0),
                 Vector3.one * CredentialsTextScale
             );
 
@@ -126,7 +126,7 @@ public static class VersionTextHandler
             var version = GameObject.Instantiate(instance.text);
             version.name = "SNRVersionText";
             version.transform.SetPositionAndScale(
-                new Vector3(2, -0.65f, 0),  // クレジットテキストの直下
+                new Vector3(2, -1.2f, 0),  // クレジットテキストの直下
                 Vector3.one * VersionTextScale
             );
             version.SetText($"{Statics.ModName} v{Statics.VersionString}");

@@ -65,7 +65,7 @@ public static class GameSettingOptions
     public static bool CustomAprilFools;
     [CustomOptionSelect("AprilFoolsOutfitType", typeof(AprilFoolsOutfitType), "AprilFoolsOutfitType.", parentFieldName: nameof(CustomAprilFools))]
     public static AprilFoolsOutfitType AprilFoolsOutfitType;
-    [CustomOptionBool("AprilFoolsEnableDleks", false, parentFieldName: nameof(CustomAprilFools))]
+    [CustomOptionBool("AprilFoolsEnableDleks", false, parentFieldName: nameof(Categories.GameSettings))]
     public static bool AprilFoolsEnableDleks;
 
     // 死亡後の手動ズーム全体を有効化する親設定。

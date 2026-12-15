@@ -7,6 +7,33 @@ namespace SuperNewRoles.Tests;
 public class SHRPetsTests
 {
     [Fact]
+    public void RepeatedUpdatesReadManagedPetSnapshotInsteadOfNativeOutfit()
+    {
+        var cache = new SHRPetValueCache();
+        int reads = 0;
+        Assert.Equal("pet_Hamster", cache.GetOrInitialize(10, () => { reads++; return "pet_Hamster"; }));
+        for (int frame = 0; frame < 1200; frame++)
+            Assert.Equal("pet_Hamster", cache.GetOrInitialize(10, () => throw new System.InvalidOperationException("Native outfit is no longer safe to read")));
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public void ExplicitPetChangesAndNewLobbyReplaceCachedValues()
+    {
+        var cache = new SHRPetValueCache();
+        cache.Record(10, "pet_Hamster");
+        cache.Record(11, "pet_test");
+        cache.Record(10, "pet_Dog");
+        Assert.Equal("pet_Dog", cache.Get(10));
+        Assert.Equal("pet_test", cache.Get(11));
+        cache.Clear();
+        Assert.Equal("", cache.Get(10));
+        Assert.Equal("pet_new", cache.GetOrInitialize(10, () => "pet_new"));
+        cache.Record(10, null);
+        Assert.Equal("", cache.Get(10));
+    }
+
+    [Fact]
     public void RepeatedPlayerDataUpdatesDoNotRepeatTheSamePetRpc()
     {
         var cache = new SHRPetViewCache();

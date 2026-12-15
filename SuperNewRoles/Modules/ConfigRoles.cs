@@ -4,6 +4,7 @@ namespace SuperNewRoles.Modules;
 
 public static class ConfigRoles
 {
+    public static ConfigEntry<string> RoomDirectoryApi;
     public static ConfigEntry<bool> CanUseDataConnection;
     public static ConfigEntry<bool> IsOnboardingViewd;
     public static ConfigEntry<bool> IsMuteLobbyBGM;
@@ -30,6 +31,7 @@ public static class ConfigRoles
 
     public static void Init()
     {
+        RoomDirectoryApi = SuperNewRolesPlugin.Instance.Config.Bind("SuperNewRolesPlus", "RoomDirectoryApi", RoomDirectoryProtocol.DefaultEndpoint, "Room directory HTTPS endpoint");
         CanUseDataConnection = SuperNewRolesPlugin.Instance.Config.Bind("Default", "CanUseDataConnectionForCosmetics", true, "コスメティックスをデータ通信でダウンロードするかどうか(Download cosmetics over mobile data?)");
         IsOnboardingViewd = SuperNewRolesPlugin.Instance.Config.Bind("Default", "IsOnboardingViewd", false, "初回起動時のオンボーディングが完了したかどうか(Has the first-launch onboarding been completed?)");
         IsMuteLobbyBGM = SuperNewRolesPlugin.Instance.Config.Bind("Custom", "IsMutedLobbyBGM", false, "ロビーBGMをミュートするかどうか(Mute lobby BGM?)");

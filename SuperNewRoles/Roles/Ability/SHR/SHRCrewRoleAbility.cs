@@ -37,9 +37,9 @@ public sealed class SHRCrewRoleAbility : AbilityBase
         or RoleId.HomeSecurityGuard or RoleId.Stuntman or RoleId.Technician
         or RoleId.SatsumaAndImo or RoleId.NiceNekomata
         or RoleId.Datahacker or RoleId.SpeedBooster or RoleId.Bakery or RoleId.MeetingSheriff or RoleId.Lighter or RoleId.HauntedWolf
-        or RoleId.Moving or RoleId.NiceTeleporter or RoleId.Doorr or RoleId.DyingMessenger or RoleId.Clergy or RoleId.WiseMan or RoleId.Santa or RoleId.Balancer or RoleId.NiceScientist or RoleId.VentTrapper or RoleId.WellBehaver or RoleId.JumpDancer;
+        or RoleId.Moving or RoleId.NiceTeleporter or RoleId.Doorr or RoleId.DyingMessenger or RoleId.Clergy or RoleId.WiseMan or RoleId.Santa or RoleId.Balancer or RoleId.NiceScientist or RoleId.VentTrapper or RoleId.JumpDancer;
 
-    internal static bool HasCrewImpostorControls(RoleId role) => role is RoleId.Sheriff or RoleId.RemoteSheriff or RoleId.Chief or RoleId.Doorr or RoleId.NiceScientist or RoleId.Santa or RoleId.BlackSanta or RoleId.WellBehaver;
+    internal static bool HasCrewImpostorControls(RoleId role) => role is RoleId.Sheriff or RoleId.RemoteSheriff or RoleId.Chief or RoleId.Doorr or RoleId.NiceScientist or RoleId.Santa or RoleId.BlackSanta;
 
     internal static void AttachIfSupported(ExPlayerControl player)
     {
