@@ -7,7 +7,11 @@
 > これはSuperNewRoles公式とは何の関係もありません。
 > SuperNewRolesのフォークです。
 >部屋を建てる際はSuperNewRolesTokyo鯖を使用しないでください。
-
+このREADMEではSuperNewRoles-Plusを本MODと言わせていただきます。
+## 何ができるの？SNRと何が違うの？
+本MODでは、SNR公式でまだ開発できていないSHRモードを独自に実装しました。<br>
+2026/12/15日時点で約100種の役職がSHRモードで遊べます！<br>
+※SHRモードは、部屋主がMODを入れれば遊べるようになるモードです。
 ## バグ報告について
 - バグ報告を行う際Github機能の[Issues](https://github.com/mitsuya-new/SuperNewRoles-Plus/issues)をご利用ください。
 <br>
