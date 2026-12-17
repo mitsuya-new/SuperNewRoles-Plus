@@ -10,6 +10,16 @@ namespace SuperNewRoles.Tests;
 public class SHROverKillerTests
 {
     [Theory]
+    [InlineData(1, 0.2f)]
+    [InlineData(4, 0.05f)]
+    [InlineData(14, 0.025f)]
+    public void ExtraBodiesArePacedFromTheActualSpawnTime(int viewers, float interval)
+    {
+        Assert.Equal(10f + interval, SHRNativeCorpseBatch.NextSpawnTime(10f, viewers), 5);
+        Assert.Equal(15f + interval, SHRNativeCorpseBatch.NextSpawnTime(15f, viewers), 5);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]

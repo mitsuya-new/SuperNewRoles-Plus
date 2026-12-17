@@ -110,9 +110,12 @@ public class OverKillerAbility : AbilityBase
             Vector3[] chunk = positionsToScatter.Skip(i).Take(chunkSize).ToArray();
             RpcCreateMultipleBodies(target.PlayerId, chunk);
         }
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
+        if (bodyCount > 0 && ModeManager.IsMode(ModeId.SuperHostRoles) && AmongUsClient.Instance?.AmHost == true)
+        {
+            var positions = positionsToScatter.ToArray();
             foreach (var viewer in PlayerControl.AllPlayerControls.ToArray())
-                if (SHRPlayerOptions.IsVanillaGuest(viewer)) SHRNativeCorpseBatch.Create(viewer, target, positionsToScatter.ToArray());
+                if (SHRPlayerOptions.IsVanillaGuest(viewer)) SHRNativeCorpseBatch.Create(viewer, target, positions);
+        }
     }
 
     [CustomRPC]

@@ -13,6 +13,11 @@ namespace SuperNewRoles.Mode;
 internal sealed class SHRNativeCorpseBatch : IDisposable
 {
     private static readonly HashSet<SHRNativeCorpseBatch> Active = new();
+    private static readonly Queue<CorpsePlan> Pending = new();
+    internal const float BodyInterval = 0.2f;
+    private static float nextSpawn;
+    private sealed record CorpsePlan(PlayerControl Viewer, ExPlayerControl Victim, Vector3[] Positions,
+        int GameId, int ClientId, int Index, float Due);
     private readonly PlayerControl viewer;
     private readonly ExPlayerControl victim;
     private readonly Vector2 origin;
@@ -54,9 +59,46 @@ internal sealed class SHRNativeCorpseBatch : IDisposable
     {
         if (AmongUsClient.Instance?.AmHost != true || !ModeManager.IsMode(ModeId.SuperHostRoles)
             || !SHRPlayerOptions.IsVanillaGuest(viewer) || victim?.Player == null || positions == null || positions.Length == 0) return;
-        Logger.Info($"Native corpse plan viewer={viewer.PlayerId} victim={victim.PlayerId} additional={positions.Length} transport=single-use", "SHR.OverKiller");
-        foreach (var position in positions)
-            if (!CreateOne(viewer, victim, position)) break;
+        var client = AmongUsClient.Instance;
+        int id = client.GetClientIdFromCharacter(viewer);
+        if (id < 0) return;
+        Pending.Enqueue(new(viewer, victim, positions, client.GameId, id, 0, Time.unscaledTime + BodyInterval));
+        Logger.Info($"Native corpse plan viewer={viewer.PlayerId} victim={victim.PlayerId} additional={positions.Length} interval={BodyInterval}", "SHR.OverKiller");
+    }
+
+    internal static float NextSpawnTime(float now, int viewers)
+        => now + Math.Max(0.025f, BodyInterval / Math.Max(1, viewers));
+
+    private static void ProcessPending()
+    {
+        if (Pending.Count == 0) return;
+        var client = AmongUsClient.Instance;
+        if (client?.AmHost != true || client.GameState != InnerNetClient.GameStates.Started || client.IsGameOver
+            || !ModeManager.IsMode(ModeId.SuperHostRoles) || MeetingHud.Instance != null || ExileController.Instance != null)
+        {
+            Pending.Clear();
+            nextSpawn = 0f;
+            return;
+        }
+        float now = Time.unscaledTime;
+        if (now < nextSpawn) return;
+        for (int left = Pending.Count; left > 0; left--)
+        {
+            var plan = Pending.Dequeue();
+            if (plan.GameId != client.GameId || !SHRPlayerOptions.IsVanillaGuest(plan.Viewer)
+                || client.GetClientIdFromCharacter(plan.Viewer) != plan.ClientId
+                || plan.Victim?.Player == null || plan.Victim.Data == null
+                || plan.Victim.Data.Disconnected || !plan.Victim.Data.IsDead) continue;
+            if (now < plan.Due)
+            {
+                Pending.Enqueue(plan);
+                continue;
+            }
+            nextSpawn = NextSpawnTime(now, Pending.Count + 1);
+            if (CreateOne(plan.Viewer, plan.Victim, plan.Positions[plan.Index]) && plan.Index + 1 < plan.Positions.Length)
+                Pending.Enqueue(plan with { Index = plan.Index + 1, Due = now + BodyInterval });
+            return;
+        }
     }
 
     private static bool CreateOne(PlayerControl viewer, ExPlayerControl victim, Vector3 position)
@@ -231,6 +273,7 @@ internal sealed class SHRNativeCorpseBatch : IDisposable
     {
         public static void Postfix()
         {
+            ProcessPending();
             foreach (var batch in Active.ToArray())
                 if (!batch.Current) batch.Dispose();
         }
@@ -238,6 +281,8 @@ internal sealed class SHRNativeCorpseBatch : IDisposable
 
     private static void Clear()
     {
+        Pending.Clear();
+        nextSpawn = 0f;
         foreach (var batch in Active.ToArray()) batch.Dispose();
     }
 
