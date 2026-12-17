@@ -18,11 +18,17 @@ public class SNROfficialProtocolTests
     private static OfficialSNRProtocol Profile => SNRProtocolCompatibility.LoadProfile("3.3.0.7");
 
     [Fact]
-    public void CurrentAlphaBuildHasTheMatchingOfficialReleaseProfile()
+    public void CurrentAlphaBuildUsesTheOfficial3307Protocol()
     {
+        Assert.Equal("3.3.1.7α", VersionInfo.VersionString);
         Assert.Equal("3.3.0.7", VersionInfo.CompatibilityVersion);
-        Assert.Equal("3.3.0.7α", VersionInfo.VersionString);
-        Assert.Equal(VersionInfo.CompatibilityVersion, Profile.Version);
+        Assert.True(SNRVersionCompatibility.AreCompatible(VersionInfo.CompatibilityVersion, Profile.Version));
+    }
+
+    [Fact]
+    public void PreviousOfficialReleaseProfileRetainsItsOriginalIdentity()
+    {
+        Assert.Equal("3.3.0.7", Profile.Version);
         Assert.Equal("b286d29214661fe3ea40de4ab4cc5f38", Profile.Hash);
     }
 
@@ -34,7 +40,7 @@ public class SNROfficialProtocolTests
     public void IdenticalRpcNumbersDoNotAllowAnotherRelease(string version)
     {
         Assert.False(Profile.Recognizes(version, Profile.Hash, Profile.RpcMap));
-        Assert.False(SNRVersionCompatibility.AreCompatible(VersionInfo.VersionString, version));
+        Assert.False(SNRVersionCompatibility.AreCompatible(VersionInfo.CompatibilityVersion, version));
         Assert.Equal(("actual-hash", "actual-map"),
             SNRProtocolCompatibility.Advertisement(Profile, version, "actual-hash", "actual-map"));
     }
@@ -88,8 +94,8 @@ public class SNROfficialProtocolTests
     public void AdvertisementPassesTheOfficialVersionHashAndRpcChecks()
     {
         var profile = Profile;
-        var message = SNRProtocolCompatibility.Advertisement(profile, "3.3.0.7α", "fork-hash", "fork-map");
-        Assert.Equal(SyncErrorType.NotMismatch, SyncVersion.ValidateCompatibility(profile.Version, "3.3.0.7",
+        var message = SNRProtocolCompatibility.Advertisement(profile, VersionInfo.CompatibilityVersion, "fork-hash", "fork-map");
+        Assert.Equal(SyncErrorType.NotMismatch, SyncVersion.ValidateCompatibility(profile.Version, VersionInfo.CompatibilityVersion,
             profile.Hash, message.Hash, profile.RpcMap, message.RpcMap, true));
         Assert.Equal(SyncErrorType.NotMismatch, SNRProtocolCompatibility.Validate(profile, "3.3.0.7",
             profile.Hash, profile.RpcMap, "", "fork-map", true));

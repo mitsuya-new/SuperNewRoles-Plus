@@ -226,7 +226,7 @@ public static class SyncVersion
             || Statics.AreAmongUsBroadcastVersionsCompatible(LocalBroadcastVersion, data.BroadcastVersion);
         return SNRProtocolCompatibility.Validate(SNRProtocolCompatibility.Current, data.Version, data.Hash, data.RpcMap,
                 data.FullRpcMap, VersionData.CurrentRpcMap, amongUsCompatible)
-            ?? ValidateCompatibility(VersionInfo.VersionString, data.Version, VersionData.CurrentHash, data.Hash,
+            ?? ValidateCompatibility(VersionInfo.CompatibilityVersion, data.Version, VersionData.CurrentHash, data.Hash,
                 VersionData.CurrentRpcMap, data.RpcMap, amongUsCompatible);
     }
 
@@ -352,7 +352,7 @@ public static class SyncVersion
         byte hostId = host.PlayerId;
         if (!VersionData.VersionMap.TryGetValue(hostId, out string hostSnr) || string.IsNullOrEmpty(hostSnr))
             return false;
-        if (!SNRVersionCompatibility.AreCompatible(VersionInfo.VersionString, hostSnr))
+        if (!SNRVersionCompatibility.AreCompatible(VersionInfo.CompatibilityVersion, hostSnr))
             return true;
         if (!VersionData.RpcMapByPlayer.TryGetValue(hostId, out string hostRpc) || string.IsNullOrEmpty(hostRpc))
             return false;
