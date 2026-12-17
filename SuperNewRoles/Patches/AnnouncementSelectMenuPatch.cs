@@ -70,6 +70,17 @@ public static class AnnouncementPopUpSetMenuPatch
 [HarmonyPatch(typeof(AnnouncementPopUp), nameof(AnnouncementPopUp.UpdateAnnouncementText))]
 public static class AnnouncementPopUpUpdateAnnouncementTextTitlePatch
 {
+    [ThreadStatic]
+    internal static bool IsRenderingModAnnouncement;
+
+    public static void Prefix(int id, out bool __state)
+    {
+        __state = IsRenderingModAnnouncement;
+        IsRenderingModAnnouncement = id >= AnnouncementSelectMenuHelper.SnrNumberOffset;
+    }
+
+    public static void Finalizer(bool __state) => IsRenderingModAnnouncement = __state;
+
     public static void Postfix(AnnouncementPopUp __instance)
     {
         try
@@ -80,6 +91,23 @@ public static class AnnouncementPopUpUpdateAnnouncementTextTitlePatch
         {
             SuperNewRoles.Logger.Warning($"AnnouncementPopUpUpdateAnnouncementTextTitlePatch failed: {ex}");
         }
+    }
+}
+
+[HarmonyPatch(typeof(SelectableHyperLinkHelper), nameof(SelectableHyperLinkHelper.DecomposeAnnouncementText))]
+internal static class ModAnnouncementHyperlinkFallbackPatch
+{
+    public static Exception Finalizer(
+        [HarmonyArgument(3)] string text, ref string __result, Exception __exception)
+    {
+        if (__exception is not Il2CppInterop.Runtime.Il2CppException
+            || !AnnouncementPopUpUpdateAnnouncementTextTitlePatch.IsRenderingModAnnouncement
+            || !__exception.Message.Contains("SelectableHyperLinkHelper.ExtractUrl", StringComparison.Ordinal))
+            return __exception;
+
+        __result = text;
+        SuperNewRoles.Logger.Warning("Mod announcement hyperlink parsing failed. Displaying the original formatted text.");
+        return null;
     }
 }
 
@@ -109,7 +137,7 @@ internal static class AnnouncementSelectMenuHelper
     private const string SnrBrandName = "SuperNewRoles";
     private const string SnrBrandColorFallback = "<color=#fc7400>Super</color><color=#fc0000>New</color><color=#02e701>Roles</color><color=#00f2fc>+</color>";
     private const float MenuScale = 0.23f;
-    private const int SnrNumberOffset = 1_000_000_000;
+    internal const int SnrNumberOffset = 1_000_000_000;
     private const int SnrNumberModulo = 1_000_000_000;
     private const int SnrPageSize = 50;
     private const int ShortTitleMaxLength = 36;

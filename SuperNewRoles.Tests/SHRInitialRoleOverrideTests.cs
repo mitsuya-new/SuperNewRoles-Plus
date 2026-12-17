@@ -6,6 +6,47 @@ namespace SuperNewRoles.Tests;
 
 public class SHRInitialRoleOverrideTests
 {
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    public void MixedIntroDeduplicatesRoleViewsOnlyUntilGameplay(bool initializing, bool mixed, bool intro, bool expected)
+        => Assert.Equal(expected, SHRRoleAssignment.TrackInitialView(initializing, mixed, intro));
+
+    [Fact]
+    public void MixedLobbyNeverBroadcastsIntroPreparation()
+    {
+        var phase = SHRRoleAssignment.InitialRolePhase.NativeAssignment;
+        Assert.False(SHRRoleAssignment.UseSharedIntro(phase, new[] { true, true, false, true }));
+        Assert.True(SHRRoleAssignment.UseSharedIntro(phase, new[] { true, true, true, true }));
+        Assert.False(SHRRoleAssignment.UseSharedIntro(SHRRoleAssignment.InitialRolePhase.ModdedPreparation, new[] { true, true }));
+    }
+
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(3, 0)]
+    public void PrivateIntroRestoresViewerFirstAfterTheHostRoleSignal(byte host, byte viewer)
+    {
+        byte[] players = { 0, 1, 2, 3, 4 };
+        var prepared = SHRRoleAssignment.IntroPreparationSubjects(players, host).ToArray();
+        Assert.Contains(viewer, prepared);
+        Assert.DoesNotContain(host, prepared);
+        Assert.Equal(4, prepared.Length);
+        var restore = SHRRoleAssignment.InitialRestorationOrder(players, viewer, host);
+        Assert.Equal(new[] { viewer, host }, restore.Take(2));
+        Assert.Equal(players, restore.OrderBy(id => id));
+    }
+
+    [Theory]
+    [InlineData(false, true, true, true, true)]
+    [InlineData(true, true, true, true, false)]
+    [InlineData(false, false, true, true, false)]
+    [InlineData(false, true, false, true, false)]
+    [InlineData(false, true, true, false, false)]
+    public void OnlyReadyMixedRecipientsStartBeforeTasks(bool shared, bool ready, bool inScene, bool sameCharacter, bool expected)
+        => Assert.Equal(expected, SHRRoleAssignment.StartIntroBeforeTasks(shared, ready, inScene, sameCharacter));
+
     [Fact]
     public void OfficialProxyDoesNotReceiveALockedCrewmateRoleBeforeItsCustomRoleIsKnown()
     {

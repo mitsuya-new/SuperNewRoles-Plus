@@ -32,11 +32,17 @@ public static class SHRRoleAssignment
     private static readonly Dictionary<byte, IntroRequest> PendingIntros = new();
     private static readonly HashSet<byte> InitializingViewers = new();
     private static readonly Dictionary<(byte Viewer, byte Subject), RoleTypes> InitialRoleViews = new();
+    internal static bool TrackInitialView(bool initializing, bool mixedIntro, bool introDisplayed)
+        => initializing || (mixedIntro && introDisplayed);
+    private static readonly HashSet<byte> MixedIntroViewers = new();
+    private static bool TracksView(PlayerControl viewer)
+        => viewer != null && TrackInitialView(IsInitializing(viewer), MixedIntroViewers.Contains(viewer.PlayerId),
+            HudManager.Instance?.IsIntroDisplayed == true);
     internal static bool InitialRoleViewMatches(PlayerControl viewer, PlayerControl subject, RoleTypes role)
-        => IsInitializing(viewer) && InitialRoleViews.TryGetValue((viewer.PlayerId, subject.PlayerId), out var sent) && sent == role;
+        => TracksView(viewer) && InitialRoleViews.TryGetValue((viewer.PlayerId, subject.PlayerId), out var sent) && sent == role;
     internal static void RecordInitialRoleView(PlayerControl viewer, PlayerControl subject, RoleTypes role)
     {
-        if (IsInitializing(viewer)) InitialRoleViews[(viewer.PlayerId, subject.PlayerId)] = role;
+        if (TracksView(viewer)) InitialRoleViews[(viewer.PlayerId, subject.PlayerId)] = role;
     }
     internal static bool Initializing => InitializingViewers.Count != 0;
     internal static bool IsInitializing(PlayerControl viewer) => viewer != null && InitializingViewers.Contains(viewer.PlayerId);
@@ -51,6 +57,7 @@ public static class SHRRoleAssignment
         SHRRoleTypeUpdater.Clear();
         assignmentGeneration++;
         PendingIntros.Clear();
+        MixedIntroViewers.Clear();
         InitializingViewers.Clear();
         InitialRoleViews.Clear();
         VanillaRoles.Clear();
@@ -62,6 +69,7 @@ public static class SHRRoleAssignment
     {
         assignmentGeneration++;
         PendingIntros.Clear();
+        MixedIntroViewers.Clear();
         InitializingViewers.Clear();
         InitialRoleViews.Clear();
         Capturing = false;
@@ -127,7 +135,7 @@ public static class SHRRoleAssignment
                 changedView |= !InitialRoleViewMatches(subject.Player, other, role);
                 SHRTestRoleAbility.SendRoleView(other, subject.Player, role);
             }
-        if (!changedView && IsInitializing(subject.Player)) return;
+        if (!changedView && TracksView(subject.Player)) return;
         if (refreshOptions)
             SHRPlayerOptions.Send(subject.Player, killCooldown: SHRKillRequests.RemainingCooldown(subject.Player), resetKill: true, resetAbility: true);
         SHRRoleNameDisplay.Refresh();
@@ -151,6 +159,29 @@ public static class SHRRoleAssignment
         finally { Capturing = false; }
     }
 
+    internal static bool UseSharedIntro(InitialRolePhase phase, IEnumerable<bool> nativeGuests)
+        => phase == InitialRolePhase.NativeAssignment && nativeGuests.All(native => native);
+
+    internal static bool StartIntroBeforeTasks(bool shared, bool ready, bool inScene, bool sameCharacter)
+        => !shared && ready && inScene && sameCharacter;
+
+    internal static IEnumerable<byte> IntroPreparationSubjects(IEnumerable<byte> players, byte host)
+        => players.Where(id => id != host);
+
+    private static void PrepareIntro(AmongUsClient client, PlayerControl[] players, PlayerControl viewer, int recipient)
+    {
+        var host = players.FirstOrDefault(p => p.AmOwner);
+        if (host == null) return;
+        var byId = players.ToDictionary(p => p.PlayerId);
+        using var batch = new SHRGameDataBatch(client, recipient);
+        foreach (byte id in IntroPreparationSubjects(byId.Keys, host.PlayerId))
+        {
+            var subject = byId[id];
+            batch.Add(writer => SHRMeetingChat.WriteInitialRoleState(writer, viewer ?? subject, subject, true));
+        }
+        Logger.Info($"Intro preparation recipient={recipient} players={players.Length} viewer={viewer?.PlayerId}", "SHR.Assign");
+    }
+
     private static void SendTables(InitialRolePhase phase)
     {
         bool unmodded = phase == InitialRolePhase.NativeAssignment;
@@ -158,14 +189,11 @@ public static class SHRRoleAssignment
         if (!Capturing || client == null || !client.AmHost) return;
         var players = PlayerControl.AllPlayerControls.ToArray()
             .Where(p => p != null && p.Data != null && !p.Data.Disconnected).ToArray();
-        bool sharedPreparation = unmodded && players.Where(p => !p.AmOwner).All(IsUnmodded);
+        bool sharedPreparation = UseSharedIntro(phase, players.Where(p => !p.AmOwner).Select(IsUnmodded));
         if (sharedPreparation)
         {
             foreach (var player in players.Where(p => !p.AmOwner)) InitializingViewers.Add(player.PlayerId);
-            using var batch = new SHRGameDataBatch(client, -1);
-            foreach (var subject in players.Where(p => !p.AmOwner))
-                batch.Add(writer => SHRMeetingChat.WriteInitialRoleState(writer, subject, subject, true));
-            Logger.Info($"Shared intro preparation players={players.Length}", "SHR.Assign");
+            PrepareIntro(client, players, null, -1);
         }
         foreach (var viewer in players)
         {
@@ -175,7 +203,12 @@ public static class SHRRoleAssignment
             if (viewerId < 0) continue;
             RoleId viewerRole = ((ExPlayerControl)viewer)?.Role ?? RoleId.None;
             Logger.Info($"Initial assignment viewer={viewer.PlayerId} name={viewer.Data.PlayerName} color={viewer.Data.DefaultOutfit.ColorId} platform={client.GetClientFromCharacter(viewer)?.PlatformData?.Platform} unmodded={unmodded} phase={phase}", "SHR.Assign");
-            if (unmodded && !sharedPreparation) PrepareInitialIntro(viewer, players);
+            if (unmodded && !sharedPreparation)
+            {
+                InitializingViewers.Add(viewer.PlayerId);
+                MixedIntroViewers.Add(viewer.PlayerId);
+                PrepareIntro(client, players, viewer, viewerId);
+            }
             MessageWriter writer = null;
             int count = 0;
             try
@@ -212,8 +245,14 @@ public static class SHRRoleAssignment
                 Flush();
                 if (unmodded)
                 {
-                    PendingIntros[viewer.PlayerId] = new(viewer, players, viewerId, client.GameId, assignmentGeneration);
                     var recipient = client.GetClientFromCharacter(viewer);
+                    if (StartIntroBeforeTasks(sharedPreparation, recipient?.IsReady == true,
+                        recipient?.InScene == true, recipient?.Character == viewer))
+                    {
+                        SendInitialIntro(viewer, players, beforeTasks: true);
+                        continue;
+                    }
+                    PendingIntros[viewer.PlayerId] = new(viewer, players, viewerId, client.GameId, assignmentGeneration);
                     Logger.Info($"Intro queued viewer={viewer.PlayerId} ready={recipient?.IsReady} inScene={recipient?.InScene}", "SHR.Assign");
                 }
             }
@@ -274,19 +313,10 @@ public static class SHRRoleAssignment
     [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
     public static class EndIntroPatch { public static void Prefix() => Abort(); }
 
-    private static void PrepareInitialIntro(PlayerControl viewer, PlayerControl[] players)
-    {
-        InitializingViewers.Add(viewer.PlayerId);
-        var messages = players.Where(p => !p.AmOwner && p != viewer)
-            .Select(subject => IntroMessage(writer => SHRMeetingChat.WriteInitialRoleState(writer, viewer, subject, true))).ToArray();
-        SendIntroMessages(viewer, messages);
-        Logger.Info($"Intro prepared before roles viewer={viewer.PlayerId}", "SHR.Assign");
-    }
-
     internal static byte[] InitialRestorationOrder(byte[] players, byte viewer, byte host)
         => players.Distinct().OrderBy(id => id == viewer ? 0 : id == host ? 1 : 2).ToArray();
 
-    private static void SendInitialIntro(PlayerControl viewer, PlayerControl[] players)
+    private static void SendInitialIntro(PlayerControl viewer, PlayerControl[] players, bool beforeTasks = false)
     {
         var client = AmongUsClient.Instance;
         int id = client.GetClientIdFromCharacter(viewer);
@@ -297,8 +327,8 @@ public static class SHRRoleAssignment
         var byId = players.ToDictionary(p => p.PlayerId);
         var ordered = InitialRestorationOrder(players.Select(p => p.PlayerId).ToArray(), viewer.PlayerId, anchor.PlayerId)
             .Select(playerId => byId[playerId]).ToArray();
-        var first = ordered.Take(4).ToArray();
-        var remaining = ordered.Skip(4).ToArray();
+        var first = beforeTasks ? ordered : ordered.Take(4).ToArray();
+        var remaining = ordered.Skip(first.Length).ToArray();
         var messages = new List<byte[]>();
         messages.Add(IntroMessage(writer =>
         {
@@ -312,11 +342,11 @@ public static class SHRRoleAssignment
         foreach (var subject in first)
             messages.Add(IntroMessage(writer => SHRMeetingChat.WriteInitialRoleState(writer, viewer, subject, false)));
         SendIntroMessages(viewer, messages);
-        Logger.Info($"Initial intro released viewer={viewer.PlayerId} restored={first.Length} remaining={remaining.Length}", "SHR.Assign");
+        Logger.Info($"Initial intro released viewer={viewer.PlayerId} restored={first.Length} remaining={remaining.Length} beforeTasks={beforeTasks}", "SHR.Assign");
         if (remaining.Length == 0)
         {
             InitializingViewers.Remove(viewer.PlayerId);
-            SHRTaskTransfer.SendInitialTasks(viewer);
+            if (!beforeTasks) SHRTaskTransfer.SendInitialTasks(viewer);
             return;
         }
         new LateTask(() =>
