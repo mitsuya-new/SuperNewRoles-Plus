@@ -683,9 +683,9 @@ public class GuesserAbility : CustomMeetingButtonBase, IAbilityCount
                     MeetingHud.Instance.RpcClearVote(pva.PlayerId);
             }
             MeetingHud.Instance.ClearVote(PlayerControl.LocalPlayer.PlayerId, true);
+            MeetingTimerSyncPatch.OnGuesserVotesCleared(MeetingHud.Instance, GameSettingOptions.GuesserMinimumMeetingTime);
             if (AmongUsClient.Instance.AmHost)
             {
-                MeetingTimerSyncPatch.EnsureMinimumRemainingTime(MeetingHud.Instance, GameSettingOptions.GuesserMinimumMeetingTime);
                 MeetingHud.Instance.CheckForEndVoting();
             }
         }

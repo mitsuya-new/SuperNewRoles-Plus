@@ -188,7 +188,7 @@ public static class SHRVanillaRpcRouter
             || client.GameState != InnerNet.InnerNetClient.GameStates.Started || client.IsGameOver
             || source?.Data == null || source.Data.Disconnected || target?.Data == null || target.Data.IsDead || target.Data.Disconnected) return false;
         if (SHRWaveCannonController.BlocksAttack(SHRWaveCannonController.IsProtected(target), source == target, death)) return false;
-        if (!TryKillEvent.Invoke(source, ref target).RefSuccess || target?.Data == null || target.Data.IsDead || target.Data.Disconnected) return false;
+        if (!TryKillEvent.Invoke(source, ref target, death).RefSuccess || target?.Data == null || target.Data.IsDead || target.Data.Disconnected) return false;
         if (SHRWaveCannonController.BlocksAttack(SHRWaveCannonController.IsProtected(target), source == target, death)) return false;
         if (SHRPrivatePlayerEffects.IsHidden(target)) SHRPrivatePlayerEffects.HideInVent(target, false);
         if (corpsePosition.HasValue && target == requested)

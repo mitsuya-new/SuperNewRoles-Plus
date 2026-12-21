@@ -32,7 +32,7 @@ public static class SHRMurderSync
         if (!suicide && !explosion && !finalStatus.HasValue
             && Patches.SetTargetPatch.IsMadKillerTeammate(source, target)) return;
         if (SHRWaveCannonController.BlocksAttack(SHRWaveCannonController.IsProtected(target), suicide, CustomDeathType.Kill)) return;
-        if (!suicide && !bypassGuards && !TryKillEvent.Invoke(source, ref target).RefSuccess) return;
+        if (!suicide && !bypassGuards && !TryKillEvent.Invoke(source, ref target, CustomDeathType.Kill).RefSuccess) return;
         if (target?.Player == null || target.Data == null || target.Data.Disconnected || target.Data.IsDead) return;
         if (source != target && !explosion && !finalStatus.HasValue
             && Patches.SetTargetPatch.IsMadKillerTeammate(source, target)) return;

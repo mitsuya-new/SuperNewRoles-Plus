@@ -107,7 +107,7 @@ public class EatDeadBodyAbility : CustomButtonBase
                 && !PhysicsHelpers.AnythingBetween(Player.GetTruePosition(), body.TruePosition, Constants.ShipAndObjectsMask, false))
             .OrderBy(body => Vector2.Distance(Player.GetTruePosition(), body.TruePosition)).FirstOrDefault();
         if (body == null) return false;
-        RpcEatDeadBody(body.ParentId, this);
+        RpcEatDeadBody(body.ParentId, this, 0);
         shrReadyAt = Time.unscaledTime + DefaultTimer;
         Timer = DefaultTimer;
         CheckWinCondition();
@@ -194,7 +194,8 @@ public class EatDeadBodyAbility : CustomButtonBase
     private void EatDeadBody(DeadBody deadBody)
     {
         // 死体を消す
-        RpcEatDeadBody(deadBody.ParentId, this);
+        if (BuskerPseudocideAbility.RequestBodyUse(deadBody, this)) return;
+        RpcEatDeadBody(deadBody.ParentId, this, 0);
 
         // 勝利条件を確認
         CheckWinCondition();
@@ -211,15 +212,17 @@ public class EatDeadBodyAbility : CustomButtonBase
     }
 
     [CustomRPC]
-    public static void RpcEatDeadBody(int parentId, EatDeadBodyAbility ability)
+    public static void RpcEatDeadBody(int parentId, EatDeadBodyAbility ability, int pseudocideId)
     {
+        if (pseudocideId != 0) return;
         bool shr = ModeManager.IsMode(ModeId.SuperHostRoles);
         if (shr && !Vulture.SHREatenBodies.Add(parentId)) return;
         bool ateOrpheusRitualCorpse = false;
         bool ateDeadBody = false;
         foreach (DeadBody deadBody in UnityEngine.Object.FindObjectsOfType<DeadBody>())
         {
-            if (deadBody.ParentId == parentId)
+            // オーバーキラー等の複数死体は従来どおりまとめて扱い、偽装死の本体だけ区別する。
+            if (deadBody.ParentId == parentId && BuskerPseudocideAbility.GetPseudocideId(deadBody) == pseudocideId)
             {
                 ateDeadBody = true;
                 ateOrpheusRitualCorpse |= OrpheusMainAbility.IsManagedCorpseBody(deadBody);
@@ -231,5 +234,12 @@ public class EatDeadBodyAbility : CustomButtonBase
         if (ateOrpheusRitualCorpse)
             OrpheusMainAbility.MarkCorpseUnavailableFromExternalUse((byte)parentId);
         ability._eatenBodies++;
+    }
+
+    internal void EatConfirmedBody(DeadBody body)
+    {
+        GameObject.Destroy(body.gameObject);
+        _eatenBodies++;
+        if (Player.AmOwner) CheckWinCondition();
     }
 }

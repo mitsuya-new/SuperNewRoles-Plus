@@ -44,12 +44,14 @@ public class SHRAbilityCountDisplayTests
     }
 
     [Fact]
-    public void ReviveCountUsesTheLiveRemainingValueInsteadOfTheUnusedBaseCount()
+    public void ReviveCountTracksTheSharedAbilityCount()
     {
-        var hood = new NiceRedRidingHoodReviveAbility(3, true) { RemainingReviveCount = 1 };
-        Assert.Equal(0, hood.Count);
+        var hood = new NiceRedRidingHoodReviveAbility(3, true);
+        Assert.Equal(3, SHRAbilityCountDisplay.Remaining(hood));
+        hood.Count = 1;
+        Assert.Equal(1, hood.RemainingReviveCount);
         Assert.Equal(1, SHRAbilityCountDisplay.Remaining(hood));
-        hood.RemainingReviveCount = 0;
+        hood.Count = 0;
         Assert.Equal(0, SHRAbilityCountDisplay.Remaining(hood));
     }
 }

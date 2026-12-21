@@ -152,6 +152,9 @@ public static class VersionTextHandler
     {
         public static AspectPosition _aspectPosition { get; private set; }
         private static TMPro.TextMeshPro versionText;
+        private static ProgressTracker progressBar;
+        private static Vector3 defaultScale;
+        private static float unscaledTextWidth;
 
         public static void Postfix(HudManager __instance)
         {
@@ -160,6 +163,9 @@ public static class VersionTextHandler
             textObject.layer = 5;
             GameObject.Destroy(textObject.GetComponent<RoomTracker>());
             versionText = textObject.GetComponent<TMPro.TextMeshPro>();
+            defaultScale = versionText.transform.localScale;
+            progressBar = __instance.GetComponentInChildren<ProgressTracker>(true);
+            unscaledTextWidth = 0f;
             versionText.fontSizeMax = 2f;
             versionText.fontSizeMin = 2f;
             versionText.fontSize = 2f;
@@ -170,6 +176,8 @@ public static class VersionTextHandler
             _aspectPosition.parentCam = Camera.main;
             _aspectPosition.updateAlways = true;
             _aspectPosition.useGUILayout = true;
+            _aspectPosition.Alignment = AspectPosition.EdgeAlignments.LeftTop;
+            versionText.alignment = TMPro.TextAlignmentOptions.TopLeft;
             UpdateDisplay();
             _aspectPosition.OnEnable();
         }
@@ -183,18 +191,58 @@ public static class VersionTextHandler
             {
                 if (SuperNewRoles.Mode.ModeManager.IsModeActive)
                     content += $"\n{ModTranslation.GetString("SettingMode")}:{SuperNewRoles.Mode.ModeManager.CurrentMode.ModeName}";
-                _aspectPosition.Alignment = AspectPosition.EdgeAlignments.RightTop;
-                _aspectPosition.DistanceFromEdge = new(4.2f, 0.35f);
-                versionText.alignment = TMPro.TextAlignmentOptions.TopRight;
             }
             else
             {
                 content += $"\n{ModTranslation.GetString("creditsMain")}";
-                _aspectPosition.Alignment = AspectPosition.EdgeAlignments.LeftTop;
-                _aspectPosition.DistanceFromEdge = new(1.85f, 0.35f);
-                versionText.alignment = TMPro.TextAlignmentOptions.TopLeft;
             }
-            if (versionText.text != content) versionText.SetText(content);
+
+            Vector2 pivot = started ? new(0f, 1f) : new(0.5f, 0.5f);
+            if (versionText.rectTransform.pivot != pivot)
+                versionText.rectTransform.pivot = pivot;
+            if (versionText.text != content || unscaledTextWidth <= 0f)
+            {
+                versionText.SetText(content);
+                unscaledTextWidth = versionText.preferredWidth * Mathf.Abs(defaultScale.x);
+            }
+
+            if (started && _aspectPosition.parentCam is { } camera && camera != null && camera.orthographic)
+                FitInTopRow(camera);
+            else
+            {
+                _aspectPosition.DistanceFromEdge = new(1.85f, 0.35f);
+                versionText.transform.localScale = defaultScale;
+            }
+        }
+
+        private static void FitInTopRow(Camera camera)
+        {
+            const float gap = 0.1f;
+            float width = 2f * camera.orthographicSize * camera.aspect;
+            float left = width * 0.46f;
+            if (progressBar != null && progressBar.TileParent != null && progressBar.TileParent.isVisible)
+            {
+                float barRight = camera.WorldToViewportPoint(progressBar.TileParent.bounds.max).x * width;
+                left = ModHelpers.IsHnS() ? Mathf.Max(left, barRight) : barRight;
+            }
+
+            float right = width * 0.63f;
+            var helpButton = SuperNewRoles.HelpMenus.HelpMenusHudManagerStartPatch.helpMenuButton;
+            if (helpButton != null && helpButton.TryGetComponent<Collider2D>(out var collider) && collider.enabled)
+                right = camera.WorldToViewportPoint(collider.bounds.min).x * width;
+
+            float availableWidth = right - left - 2f * gap;
+            if (availableWidth <= 0f)
+            {
+                _aspectPosition.DistanceFromEdge = new(0.17f, 0.05f);
+                versionText.transform.localScale = defaultScale * Mathf.Min(1f, width * 0.36f / unscaledTextWidth);
+                return;
+            }
+
+            _aspectPosition.DistanceFromEdge = new(left + gap, 0.05f);
+            float parentScale = Mathf.Abs(versionText.transform.parent.lossyScale.x);
+            float scale = Mathf.Min(1f, availableWidth / (unscaledTextWidth * parentScale));
+            versionText.transform.localScale = defaultScale * scale;
         }
     }
 

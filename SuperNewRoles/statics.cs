@@ -23,7 +23,7 @@ public static class VersionInfo
     public static string VersionString => Current.ToString() + (SnapShotVersion?.ToString() ?? string.Empty);
     public static string CompatibilityVersion => Current.ToString(4) switch
     {
-        "3.3.1.7" => "3.3.0.7",
+        "3.3.1.8" => "3.3.0.8",
         var version => version
     };
 

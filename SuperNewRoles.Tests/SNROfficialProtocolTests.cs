@@ -15,21 +15,21 @@ namespace SuperNewRoles.Tests;
 
 public class SNROfficialProtocolTests
 {
-    private static OfficialSNRProtocol Profile => SNRProtocolCompatibility.LoadProfile("3.3.0.7");
+    private static OfficialSNRProtocol Profile => SNRProtocolCompatibility.LoadProfile("3.3.0.8");
 
     [Fact]
-    public void CurrentAlphaBuildUsesTheOfficial3307Protocol()
+    public void CurrentAlphaBuildUsesTheOfficial3308Protocol()
     {
-        Assert.Equal("3.3.1.7α", VersionInfo.VersionString);
-        Assert.Equal("3.3.0.7", VersionInfo.CompatibilityVersion);
+        Assert.Equal("3.3.1.8α", VersionInfo.VersionString);
+        Assert.Equal("3.3.0.8", VersionInfo.CompatibilityVersion);
         Assert.True(SNRVersionCompatibility.AreCompatible(VersionInfo.CompatibilityVersion, Profile.Version));
     }
 
     [Fact]
-    public void PreviousOfficialReleaseProfileRetainsItsOriginalIdentity()
+    public void CurrentOfficialReleaseProfileRetainsItsOriginalIdentity()
     {
-        Assert.Equal("3.3.0.7", Profile.Version);
-        Assert.Equal("b286d29214661fe3ea40de4ab4cc5f38", Profile.Hash);
+        Assert.Equal("3.3.0.8", Profile.Version);
+        Assert.Equal("49bfc2f954460c90cac03001fd9f85db", Profile.Hash);
     }
 
     [Theory]
@@ -37,6 +37,7 @@ public class SNROfficialProtocolTests
     [InlineData("3.3.0.4")]
     [InlineData("3.3.0.5")]
     [InlineData("3.3.0.6")]
+    [InlineData("3.3.0.7")]
     public void IdenticalRpcNumbersDoNotAllowAnotherRelease(string version)
     {
         Assert.False(Profile.Recognizes(version, Profile.Hash, Profile.RpcMap));
@@ -59,7 +60,12 @@ public class SNROfficialProtocolTests
     {
         var profile = Profile;
         Assert.NotNull(profile);
-        Assert.Equal(194, profile.RpcMethods.Count);
+        Assert.Equal(203, profile.RpcMethods.Count);
+        Assert.Equal(865, profile.Options.Length);
+        Assert.Equal(profile.Options.OrderBy(id => id, StringComparer.Ordinal), profile.Options);
+        Assert.Contains("NiceRedRidingHoodHideGhostChat", profile.Options);
+        Assert.Contains("EnableOutOfBoundsReturn", profile.Options);
+        Assert.Contains("UseNewAssignmentLogic", profile.Options);
         string signature = string.Concat(profile.RpcMethods.OrderBy(entry => entry.Key)
             .Select(entry => entry.Key.ToString(CultureInfo.InvariantCulture) + ":" + entry.Value + ";"));
         Assert.Equal(profile.RpcMap, Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(signature))).ToLowerInvariant());
@@ -97,7 +103,7 @@ public class SNROfficialProtocolTests
         var message = SNRProtocolCompatibility.Advertisement(profile, VersionInfo.CompatibilityVersion, "fork-hash", "fork-map");
         Assert.Equal(SyncErrorType.NotMismatch, SyncVersion.ValidateCompatibility(profile.Version, VersionInfo.CompatibilityVersion,
             profile.Hash, message.Hash, profile.RpcMap, message.RpcMap, true));
-        Assert.Equal(SyncErrorType.NotMismatch, SNRProtocolCompatibility.Validate(profile, "3.3.0.7",
+        Assert.Equal(SyncErrorType.NotMismatch, SNRProtocolCompatibility.Validate(profile, "3.3.0.8",
             profile.Hash, profile.RpcMap, "", "fork-map", true));
     }
 

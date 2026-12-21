@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using SuperNewRoles.Events;
 using UnityEngine;
 using SuperNewRoles.Modules;
 using SuperNewRoles.Roles.Ability.CustomButton;
@@ -14,6 +16,8 @@ namespace SuperNewRoles.Roles.Ability;
 
 public class WaveCannonAbility : CustomButtonBase, IButtonEffect
 {
+    private static int nextShotId;
+    internal readonly Dictionary<int, WaveCannonObjectBase> FinishedShots = new();
     private float coolDown;
     // IButtonEffect
     private float effectDuration;
@@ -21,7 +25,7 @@ public class WaveCannonAbility : CustomButtonBase, IButtonEffect
     public float EffectDuration => bullet != null ? bulletDuration : effectDuration;
     public Action OnEffectEnds => () =>
     {
-        RpcShootCannon();
+        if (WaveCannonObject != null) RpcShootCannon(WaveCannonObject.ShotId);
     };
     public bool isEffectActive { get; set; }
     public float EffectTimer { get; set; }
@@ -60,6 +64,7 @@ public class WaveCannonAbility : CustomButtonBase, IButtonEffect
     public override void AttachToAlls()
     {
         base.AttachToAlls();
+        SubscribeWithAbility(MeetingStartEvent.Instance, _ => FinishedShots.Clear());
         if (isResetKillCooldown)
             SyncKillCoolTimeAbility.CreateAndAttach(this);
         if (UsesSHRCannon && AmongUsClient.Instance.AmHost)
@@ -91,7 +96,7 @@ public class WaveCannonAbility : CustomButtonBase, IButtonEffect
             ResetTimer();
             return;
         }
-        WaveCannonObjectBase.RpcSpawnFromType(PlayerControl.LocalPlayer, Type, PlayerControl.LocalPlayer.MyPhysics.FlipX, PlayerControl.LocalPlayer.transform.position);
+        WaveCannonObjectBase.RpcSpawnFromType(PlayerControl.LocalPlayer, Type, PlayerControl.LocalPlayer.MyPhysics.FlipX, PlayerControl.LocalPlayer.transform.position, ++nextShotId);
         ResetTimer();
     }
     [CustomRPC]
@@ -111,13 +116,14 @@ public class WaveCannonAbility : CustomButtonBase, IButtonEffect
     public override bool CheckIsAvailable()
     {
         if (UsesSHRCannon && SHRWaveCannonController.IsDisplaying(Player.PlayerId)) return false;
-        return PlayerControl.LocalPlayer.CanMove;
+        return WaveCannonObject == null && PlayerControl.LocalPlayer.CanMove;
     }
     public override void DetachToAlls()
     {
         SHRController?.Cancel();
         base.DetachToAlls();
-        new LateTask(() => WaveCannonObject?.Detach(), 0f, "WaveCannonAbilityDetach");
+        WaveCannonObject?.Detach();
+        FinishedShots.Clear();
     }
     public void SpawnedWaveCannonObject(WaveCannonObjectBase waveCannonObject)
     {
@@ -128,10 +134,11 @@ public class WaveCannonAbility : CustomButtonBase, IButtonEffect
         WaveCannonObject = null;
     }
     [CustomRPC]
-    public void RpcShootCannon()
+    public void RpcShootCannon(int id)
     {
         if (UsesSHRCannon) return;
-        WaveCannonObject?.OnShoot();
+        if (WaveCannonObject == null || WaveCannonObject.ShotId != id || MeetingHud.Instance != null || Player.IsDead()) return;
+        WaveCannonObject.OnShoot();
         if (bullet != null)
             bullet.CustomDeath(CustomDeathType.SuicideSecrets);
         bullet = null;

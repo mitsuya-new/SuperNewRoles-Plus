@@ -75,7 +75,11 @@ public static class Main
 
         // 既存ロゴの右隣に少しだけずらして配置
         _cursedLogoObject.transform.localScale = Vector3.one * 0.2f;
-        _cursedLogoObject.transform.localPosition = new Vector3(-0.95f, 0.26f, -0.02f);
+        var versionText = logoObject.GetComponent<TMPro.TextMeshPro>();
+        versionText.ForceMeshUpdate();
+        var textBounds = versionText.textBounds;
+        _cursedLogoObject.transform.localPosition = new Vector3(
+            textBounds.max.x + sprite.bounds.extents.x * 0.2f + 0.1f, textBounds.center.y, -0.02f);
         _cursedLogoObject.transform.rotation = Quaternion.Euler(0f, 0f, 20f);
 
         var renderer = _cursedLogoObject.AddComponent<SpriteRenderer>();

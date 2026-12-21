@@ -2493,3 +2493,15 @@ SHR.Balancer.DoubleExile,どちらも追放された...,Both were ejected...,两
 SHR.Commands.TemplateUsage,/t タグ で定型文を送信します。\n指定: {0}\n使用可能: {1},Use /t tag to send a template.\nRequested: {0}\nAvailable: {1},使用 /t 标签 发送模板。\n指定: {0}\n可用: {1},使用 /t 標籤 傳送範本。\n指定: {0}\n可用: {1}
 SHR.Commands.TemplateReadFailed,template.txtを読み込めませんでした。ホストのログを確認してください。,Could not read template.txt. Check the host log.,无法读取template.txt。请检查主机日志。,無法讀取template.txt。請檢查主機日誌。
 SHR.Commands.TemplateHelp,/t (/template) タグ: 定型文を送信,/t (/template) tag: send a template,/t (/template) 标签: 发送模板,/t (/template) 標籤: 傳送範本
+PresetDiscardAndLoad,編集を破棄して「{0}」を読み込む,Discard edits and load {0},放弃编辑并载入 {0},放棄編輯並載入 {0}
+PresetConflictPrompt,読み取り専用または別のゲームで更新されたため保存できません。編集を破棄して切り替えるには同じボタンをもう一度押してください。,The preset is read-only or was changed elsewhere. Press the same button again to discard edits and switch.,预设为只读或已在其他游戏中更新。再次点击同一按钮将放弃编辑并切换。,預設為唯讀或已在其他遊戲中更新。再次點選同一按鈕將放棄編輯並切換。
+PresetRecoverFrom,プリセット {0} から一覧を復旧,Recover list from preset {0},从预设 {0} 恢复列表,從預設 {0} 復原清單
+PresetConfirmRecovery,プリセット {0} で復旧を実行,Confirm recovery with preset {0},确认用预设 {0} 恢复,確認用預設 {0} 復原
+PresetRecoveryPrompt,Options.dataを読み込めません。もう一度同じボタンを押すと既存ファイルを退避し、読み込めるプリセットから一覧を再作成します。名前は初期化され、未保存の編集は破棄されます。,Cannot read Options.data. Press again to back up the existing file and rebuild the list from readable presets. Names will reset and unsaved edits will be lost.,无法读取Options.data。再次点击将备份原文件并从可读预设重建列表。名称将重置且未保存的编辑将丢失。,無法讀取Options.data。再次點選將備份原檔並從可讀預設重建清單。名稱將重設且未儲存的編輯將遺失。
+PresetRecoveryUnavailable,Options.dataを読み込めません。復旧元のプリセットがありません。,Cannot read Options.data. No preset files are available for recovery.,无法读取Options.data。没有可用于恢复的预设文件。,無法讀取Options.data。沒有可用於復原的預設檔案。
+UseNewAssignmentLogic,新しい配役方式を使用する,Use new role assignment,使用新职业分配方式,使用新職業分配方式
+OutOfBoundsReturn,復帰,Return,返回,返回
+EnableOutOfBoundsReturn,場外復帰ボタンを有効にする,Enable out-of-bounds return button,启用场外返回按钮,啟用場外返回按鈕
+TeruteruExileWinText,残念でした！僕の勝ちでーす☆,Too bad! I win! ☆,真遗憾！是我赢啦☆,真遺憾！是我贏啦☆
+MadJesterExileWinText,インポスターに勝利あれ！,Victory to the Impostors!,愿内鬼获胜！,願冒名頂替者獲勝！
+NiceRedRidingHoodHideGhostChat,復活可能な間は霊界チャットを非表示にする,Hide ghost chat while revival is possible,可复活时隐藏幽灵聊天,可復活時隱藏幽靈聊天
