@@ -22,6 +22,23 @@ public class AssignmentPlannerTests
         Assert.Equal(expected, AssignRoles.IsCustomRoleCandidate(isSimpleRole, vanillaRole, hideAndSeek));
     }
 
+    [Theory]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 0, false)]
+    [InlineData(1, 1, true)]
+    public void AssassinAndMarlinConsumeOneSlotFromEachTeam(int impostors, int crew, bool assigned)
+    {
+        var tickets = new List<AssignmentTicket>
+        {
+            new(RoleId.Assassin, Team.Impostor, 1, 100,
+                [new(RoleId.Assassin, Team.Impostor), new(RoleId.Marlin, Team.Crewmate)])
+        };
+        var plan = new AssignmentPlanner(new Random(10), impostors, crew, 0, 0, 1, 0, 1,
+            tickets, [], [], new(ModifierRoleId.Lovers, 0, _ => false)).Build();
+        Assert.Equal(assigned, plan.Has(RoleId.Assassin));
+        Assert.Equal(assigned, plan.Has(RoleId.Marlin));
+    }
+
     [Fact]
     public void FilteredLoversCannotUseRollsFromUnavailablePairs()
     {

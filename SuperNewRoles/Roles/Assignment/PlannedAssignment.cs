@@ -70,6 +70,7 @@ public static partial class AssignRoles
         var limits = RoleOptionManager.ExclusivitySettings
             .Select(x => new AssignmentLimit(x.MaxAssign, x.Roles.ToHashSet())).ToList();
         var tickets = BuildTickets(lovers.Count > 0);
+        if (hideAndSeek) tickets.RemoveAll(ticket => ticket.Id == RoleId.Assassin);
         int plannerSeed = random.Next();
         random = new Random(plannerSeed);
         Logger.Info($"新配役 seed={seed}, plannerSeed={plannerSeed}, map={GameOptionsManager.Instance.CurrentGameOptions.MapId}, " +
