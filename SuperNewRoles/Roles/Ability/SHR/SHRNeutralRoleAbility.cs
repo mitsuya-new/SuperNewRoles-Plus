@@ -42,7 +42,7 @@ public sealed class SHRNeutralRoleAbility : AbilityBase
     internal static bool Supports(RoleId role) => role is RoleId.Opportunist or RoleId.God or RoleId.Workperson or RoleId.Tuna or RoleId.Teruteru or RoleId.Amnesiac or RoleId.Sauner or RoleId.Hitman or RoleId.LoversBreaker or RoleId.Spelunker or RoleId.Jackal or RoleId.Sidekick or RoleId.JackalFriends or RoleId.PavlovsDog or RoleId.BlackHatHacker or RoleId.Moira or RoleId.SchrodingersCat
         || role is RoleId.TheThreeLittlePigs or RoleId.TheFirstLittlePig or RoleId.TheSecondLittlePig or RoleId.TheThirdLittlePig or RoleId.Safecracker or RoleId.Vulture
             or RoleId.WaveCannonJackal or RoleId.SidekickWaveCannon or RoleId.Bullet
-        || SHRNeutralActionAbility.Supports(role) || SHRShamanAbility.Supports(role);
+        || role == RoleId.Neet || SHRNeutralActionAbility.Supports(role) || SHRShamanAbility.Supports(role);
     internal static bool UsesImpostorControls(RoleId role) => role is RoleId.Hitman or RoleId.LoversBreaker or RoleId.Jackal or RoleId.PavlovsDog or RoleId.BlackHatHacker or RoleId.WaveCannonJackal or RoleId.OrientalShaman or RoleId.ShermansServant || SHRNeutralActionAbility.Supports(role);
     internal static bool VentEnabled(RoleId role) => role switch
     {

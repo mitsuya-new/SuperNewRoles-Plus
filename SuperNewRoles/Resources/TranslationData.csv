@@ -573,6 +573,11 @@ WaveCannonJackal,波動砲ジャッカル,Wave Cannon Jackal,豺狼重炮手,豺
 Tuna,マグロ,Tuna,金枪鱼,金槍魚
 Teruteru,てるてる,Jester,晴天娃娃,晴天娃娃
 Opportunist,オポチュニスト,Opportunist,投机者,機會主義者
+Neet,ニート,Neet,废柴,尼特
+NeetIntro1,他人に任せよう,Let others handle it.,交给其他人吧,交給其他人吧
+Neet.Description,タスクや通報ができず、自分の投票は集計されない第三陣営です。\n最後まで生存していると、設定に応じて単独勝利か追加勝利になります。,A neutral role with no tasks or reports and whose vote does not count.\nSurvive to the end to win alone or alongside other winners depending on the settings.,无法做任务或报告，投票不计入结果的中立角色。\n存活到最后时，根据设置独自获胜或额外获胜。,無法做任務或通報，投票不計入結果的中立角色。\n存活到最後時，依設定獨自獲勝或額外獲勝。
+Neet.Description.SHR,タスクや通報ができず、自分の投票は集計されない第三陣営です。\n最後まで生存していると、設定に応じて単独勝利か追加勝利になります。,A neutral role with no tasks or reports and whose vote does not count.\nSurvive to the end to win alone or alongside other winners depending on the settings.,无法做任务或报告，投票不计入结果的中立角色。\n存活到最后时，根据设置独自获胜或额外获胜。,無法做任務或通報，投票不計入結果的中立角色。\n存活到最後時，依設定獨自獲勝或額外獲勝。
+NeetCannotUseEmergency,ニートは緊急会議を開けません。,The Neet cannot call an emergency meeting.,废柴无法召开紧急会议。,尼特無法召開緊急會議。
 Chief,村長,Chief,村长,村長
 Workperson,仕事人,Workperson,打工人,打工人
 SerialKiller,シリアルキラー,Serial Killer,连环杀手,連環殺手

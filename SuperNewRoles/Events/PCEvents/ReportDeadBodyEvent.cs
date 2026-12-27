@@ -42,6 +42,8 @@ public static class ReportDeadBodyHostPatch
     {
         if (ModeManager.IsMode(ModeId.BattleRoyal))
             return false;
+        if (AmongUsClient.Instance.AmHost && ((ExPlayerControl)__instance)?.Role == Roles.RoleId.Neet)
+            return false;
         if (AmongUsClient.Instance.AmHost && EmergencyMeetingLimit.ShouldBlockMeeting(target))
             return false;
         if (AmongUsClient.Instance.AmHost && target != null && Roles.Crewmate.PsychometristReportBlock.IsBlocked(target.PlayerId))

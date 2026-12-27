@@ -157,7 +157,8 @@ public enum RoleId : short
     Tasker,
     RemoteSheriff,
     Assassin,
-    Marlin
+    Marlin,
+    Neet,
 }
 
 public enum GhostRoleId : short

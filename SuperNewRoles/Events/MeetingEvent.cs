@@ -6,6 +6,7 @@ using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SuperNewRoles.Modules;
 using SuperNewRoles.Modules.Events.Bases;
+using SuperNewRoles.Roles;
 using SuperNewRoles.Roles.Neutral;
 using SuperNewRoles.Roles.Crewmate;
 using SuperNewRoles.Roles.Ability;
@@ -325,7 +326,13 @@ public static class MeetingHudCheckForEndVotingPatch
         for (int i = 0; i < __instance.playerStates.Length; i++)
         {
             PlayerVoteArea playerVoteArea = __instance.playerStates[i];
-            MeetingHudCalculateVotesOnPlayerOnlyHostEventData data = MeetingHudCalculateVotesOnPlayerOnlyHostEvent.Invoke(ExPlayerControl.ById(playerVoteArea.PlayerId), playerVoteArea.PlayerId, playerVoteArea.VotedForId, 1);
+            var voter = ExPlayerControl.ById(playerVoteArea.PlayerId);
+            if (voter?.Role == RoleId.Neet)
+            {
+                playerVoteArea.SetVote(byte.MaxValue);
+                continue;
+            }
+            MeetingHudCalculateVotesOnPlayerOnlyHostEventData data = MeetingHudCalculateVotesOnPlayerOnlyHostEvent.Invoke(voter, playerVoteArea.PlayerId, playerVoteArea.VotedForId, 1);
             playerVoteArea.SetVote(MoiraMeetingAbility.GetVoteTarget(data.Target));
             Logger.Info($"playerVoteArea.VotedForId: {playerVoteArea.VotedForId} data.VoteCount: {data.VoteCount} data.SourceId: {data.SourceId} data.Target: {data.Target}");
             if (data.VoteCount <= 0)

@@ -326,6 +326,9 @@ public static partial class AssignRoles
     }
     private static bool TryAssignAssassinPair(List<PlayerControl> impostors)
     {
+        if (RoleReleaseLock.IsLocked(RoleId.Assassin) || RoleReleaseLock.IsLocked(RoleId.Marlin))
+            return false;
+
         if (ModHelpers.IsHnS() || ExPlayerControl.ExPlayerControls.Count(p => p.Role == RoleId.Marlin) >= MaxCrews)
             return false;
 

@@ -56,6 +56,10 @@ public static class RoleReleaseLock
 
     public static bool IsLocked(RoleId roleId)
     {
+        // Temporarily disable the pair in every build, including development builds.
+        if (roleId is RoleId.Assassin or RoleId.Marlin)
+            return true;
+
         if (!IsReleaseLockEnabled)
             return false;
         if (ReleaseAtJan4Roles.Contains(roleId))

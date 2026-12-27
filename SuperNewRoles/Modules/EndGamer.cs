@@ -309,6 +309,11 @@ public static class EndGamer
                 if (candidates.Count != 0)
                     SetResult(CustomGameOverReason.GodWin, God.Instance.RoleColor, "God", text: "GodDescends");
             }
+            if (candidates.Count == 0 && !Neet.NeetIsAdditionalWin)
+            {
+                candidates.UnionWith(players.Where(p => p.Role == RoleId.Neet));
+                SetResultIfFirst(RoleId.Neet, CustomGameOverReason.NeetWin, Neet.Instance.RoleColor, "Neet");
+            }
         }
 
         if (result is { } resolved)
@@ -348,6 +353,7 @@ public static class EndGamer
             {
                 if (loversMustWinAsPair && player.IsLovers()) continue;
                 if (player.Role == RoleId.Opportunist ||
+                    (player.Role == RoleId.Neet && Neet.NeetIsAdditionalWin) ||
                     (player.Role == RoleId.Tuna && !Tuna.EnableTunaSoloWin) ||
                     (player.Role == RoleId.Spelunker && Spelunker.SpelunkerIsAdditionalWin))
                 {

@@ -75,6 +75,7 @@ public enum CustomGameOverReason
     FrankensteinWin,
     TaskerWin,
     OrientalShamanWin,
+    NeetWin,
 }
 
 static class AdditionalTempData

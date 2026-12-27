@@ -3,6 +3,7 @@ using UnityEngine;
 using InnerNet;
 using SuperNewRoles.Modules;
 using SuperNewRoles.CustomOptions.Categories;
+using SuperNewRoles.Roles;
 using TMPro;
 
 namespace SuperNewRoles.Patches;
@@ -17,6 +18,11 @@ public static class HudManagerPatch
         WallHackUpdate();
         UpdateNoGameEndText(__instance);
         OutOfBoundsReturnButton.Update(__instance);
+        if (ExPlayerControl.LocalPlayer is { Role: RoleId.Neet } player && player.IsAlive())
+        {
+            __instance.UseButton?.gameObject.SetActive(false);
+            __instance.PetButton?.gameObject.SetActive(false);
+        }
     }
 
     public static void CreateNoGameEndText(HudManager hudManager)
