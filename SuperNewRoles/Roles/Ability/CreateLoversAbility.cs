@@ -102,12 +102,12 @@ public class CreateLoversAbility : TargetCustomButtonBase
     private void OnFixedUpdate()
     {
         if (Player.IsDead() || Player.Data.Disconnected) return;
-        if (ModeManager.IsMode(ModeId.SuperHostRoles) && (AmongUsClient.Instance?.GameState != InnerNet.InnerNetClient.GameStates.Started || AmongUsClient.Instance.IsGameOver)) return;
-        if (ModHelpers.Not(_enabledTimeLimit && !_created)) return;
-        if ((ModeManager.IsMode(ModeId.SuperHostRoles) ? !SHRGameLifecycle.IsReady : HudManager.Instance == null || HudManager.Instance.IsIntroDisplayed)
-            || MeetingHud.Instance != null || ExileController.Instance != null
-            || ModeManager.IsMode(ModeId.SuperHostRoles) && (Player.IsWaitingSpawn() || SHRAntiBlackout.Active)) return;
-        _currentTimer += Time.deltaTime;
+        if (!_enabledTimeLimit || _created) return;
+        bool shr = ModeManager.IsMode(ModeId.SuperHostRoles);
+        if (shr ? !SHRGameLifecycle.CanTickPlayerTimer(Player.Player)
+            : HudManager.Instance?.IsIntroDisplayed != false || MeetingHud.Instance != null || ExileController.Instance != null)
+            return;
+        _currentTimer += Time.fixedDeltaTime;
         if (_currentTimer >= _timeLimit)
         {
             if (!ModeManager.IsMode(ModeId.SuperHostRoles) || AmongUsClient.Instance?.AmHost == true)

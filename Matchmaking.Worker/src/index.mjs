@@ -1,4 +1,5 @@
 import { validateRoom } from './validation.mjs';
+import { reports } from './reports.mjs';
 
 const response = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const hash = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -27,6 +28,7 @@ export default {
   async fetch(request, env) {
     try {
       const path = new URL(request.url).pathname;
+      if (path === '/reports' || path.startsWith('/reports/')) return await reports(request, env, hash);
       const now = Math.floor(Date.now() / 1000);
       if (request.method === 'GET' && path === '/health') return response({ ok: true, protocol: 1 });
       if (request.method === 'GET' && ['/rooms', '/summary'].includes(path)) {
@@ -74,5 +76,6 @@ export default {
   },
   async scheduled(controller, env) {
     await env.DB.prepare('DELETE FROM rooms WHERE expires_at <= ?').bind(Math.floor(Date.now() / 1000)).run();
+    await env.DB.prepare('DELETE FROM report_cooldowns WHERE expires_at <= ?').bind(Date.now()).run();
   }
 };

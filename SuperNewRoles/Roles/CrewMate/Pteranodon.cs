@@ -48,7 +48,7 @@ public class PteranodonAbility : CustomButtonBase
     private Vector2 _targetPosition;
     private Vector2 _currentPosition;
     private float _timer;
-    private const float StartTime = 2f;
+    private const float StartTime = SHRFlightFrames.Duration;
     private FollowerCamera _camera;
     private readonly SHRFlightFrames shrFrames = new();
     private int flightGameId;
@@ -239,7 +239,8 @@ public class PteranodonAbility : CustomButtonBase
 
             if (IsAuthority)
             {
-                SetStatusRPC(this, false, position, _startPosition, 0f);
+                Vector3 landing = ModeManager.IsMode(ModeId.SuperHostRoles) ? (Vector3)_targetPosition : position;
+                SetStatusRPC(this, false, landing, _startPosition, 0f);
             }
             else
                 Player.NetTransform.SnapTo(position);
@@ -296,12 +297,12 @@ public class PteranodonAbility : CustomButtonBase
             if (shr)
             {
                 ability.Player.NetTransform.SetPaused(false);
-                ability.Player.NetTransform.SnapTo(targetPosition);
                 if (AmongUsClient.Instance.AmHost)
                 {
                     SHRFlightSync.Send(ability.Player, targetPosition);
                     SHRPlayerOptions.Send(ability.Player.Player);
                 }
+                else ability.Player.NetTransform.SnapTo(targetPosition);
             }
             else if (ability.Player.AmOwner)
                 ability.Player.NetTransform.RpcSnapTo(targetPosition);

@@ -16,7 +16,7 @@ public class SelectButtonsMenu
     public static SelectButtonsMenuCloseAnimation closeAnimator;
     public static void GenerateButtonsMenu()
     {
-        if (!RequestInGameManager.Available) return;
+        if (!RequestInGameManager.Available || closeAnimator != null) return;
         Transform parent = DestroyableSingleton<HudManager>.InstanceExists ? DestroyableSingleton<HudManager>.Instance.transform : null;
         GameObject background = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("BugReportUI_bg"), parent);
         background.transform.localPosition = new(0f, 0f, -100f);
@@ -88,7 +88,7 @@ public class SelectButtonsMenu
         top.transform.localScale = Vector3.one * 1f;
         UpdateTranslations(top);
         UpdateButtons(top);
-        AmongUsClient.Instance.StartCoroutine(RequestInGameManager.hasNotifications(hasNotifications => setHasNotification(hasNotifications, top)).WrapToIl2Cpp());
+        ModManager.Instance.StartCoroutine(RequestInGameManager.hasNotifications(hasNotifications => setHasNotification(hasNotifications, top)).WrapToIl2Cpp());
         SetReturnButtonNonActive(background);
     }
 
@@ -100,7 +100,7 @@ public class SelectButtonsMenu
 
     public static void UpdateTranslations(GameObject top)
     {
-        top.transform.Find("DiscordMessage").GetComponent<TextMeshPro>().text = ModTranslation.GetString("RequestInGameDiscordText");
+        top.transform.Find("DiscordMessage")?.gameObject.SetActive(false);
         top.transform.Find("Buttons/Button_MessageBox/Text").GetComponent<TextMeshPro>().text = ModTranslation.GetString("RequestInGameMailBox");
         top.transform.Find("Texts/Text_01").GetComponent<TextMeshPro>().text = ModTranslation.GetString("RequestInGameUpperText");
         var buttons = top.transform.Find("Buttons");

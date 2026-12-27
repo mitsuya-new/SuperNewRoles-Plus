@@ -14,26 +14,12 @@ public class CreateButtons
         GameObject bugReportButton = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("bugReport"), parent);
         bugReportButton.transform.localPosition = position;
         bugReportButton.transform.localScale = Vector3.one * 0.15f;
-        foreach (var collider in bugReportButton.GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
-        foreach (var passiveButton in bugReportButton.GetComponentsInChildren<PassiveButton>(true))
-        {
-            passiveButton.OnClick = new();
-            passiveButton.OnMouseOver = new();
-            passiveButton.OnMouseOut = new();
-            passiveButton.enabled = false;
-        }
-        var disabledMark = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("bugReportText"), bugReportButton.transform).GetComponent<TextMeshPro>();
-        disabledMark.gameObject.name = "DisabledMark";
-        disabledMark.gameObject.layer = bugReportButton.layer;
-        disabledMark.transform.localPosition = new(0f, 0f, -1f);
-        disabledMark.transform.localScale = Vector3.one;
-        disabledMark.rectTransform.sizeDelta = new(4f, 4f);
-        disabledMark.text = "×";
-        disabledMark.color = Color.red;
-        disabledMark.fontSize = 24f;
-        disabledMark.enableAutoSizing = false;
-        disabledMark.alignment = TextAlignmentOptions.Center;
-        disabledMark.fontStyle = FontStyles.Bold;
+        var passiveButton = bugReportButton.AddComponent<PassiveButton>();
+        passiveButton.Colliders = new Collider2D[] { bugReportButton.GetComponent<CircleCollider2D>() };
+        passiveButton.OnClick = new();
+        passiveButton.OnClick.AddListener((UnityEngine.Events.UnityAction)SelectButtonsMenu.GenerateButtonsMenu);
+        passiveButton.OnMouseOut = new();
+        passiveButton.OnMouseOver = new();
         AspectPosition aspectPosition = bugReportButton.AddComponent<AspectPosition>();
         aspectPosition.Alignment = alignment;
         aspectPosition.DistanceFromEdge = position;

@@ -47,43 +47,40 @@ public class MessagesUI
                 }
                 UpdateScrollerMax(scroller, contentBottomY);
             }, 0f, "SafetyNoticeUI");
-            AmongUsClient.Instance.StartCoroutine(PlayerSafetyApiClient.AckNotices(_ =>
+            ModManager.Instance.StartCoroutine(PlayerSafetyApiClient.AckNotices(_ =>
             {
             }).WrapToIl2Cpp());
             return chatUI;
         }
+        var errorText = chatUI.transform.Find("ErrorText").GetComponent<TextMeshPro>();
+        bool loading = true;
+        bool sending = false;
         sendButton.OnClick.AddListener((UnityAction)(() =>
         {
-            bool activeSendLoading = true;
-            LoadingUI.ShowLoadingUI(chatUI.transform, () => ModTranslation.GetString("RequestInGameSending"), () => activeSendLoading);
-            if (textBox.text.Length < 3)
+            if (loading || sending) return;
+            string text = textBox.text?.Trim() ?? "";
+            if (text.Length < 3)
             {
-                activeSendLoading = false;
-                chatUI.transform.Find("ErrorText").GetComponent<TextMeshPro>().text = ModTranslation.GetString("RequestInGame_MessageTooShort");
+                errorText.text = ModTranslation.GetString("RequestInGame_MessageTooShort");
                 return;
             }
-            AmongUsClient.Instance.StartCoroutine(RequestInGameManager.SendMessage(thread.thread_id, textBox.text, success =>
+            errorText.text = "";
+            sending = true;
+            LoadingUI.ShowLoadingUI(chatUI.transform, () => ModTranslation.GetString("RequestInGameSending"), () => sending);
+            ModManager.Instance.StartCoroutine(RequestInGameManager.SendMessage(thread.thread_id, text, success =>
             {
+                sending = false;
+                if (chatUI == null) return;
                 if (!success)
                 {
-                    Logger.Error($"Failed to send message");
+                    errorText.text = ModTranslation.GetString("RequestInGameRetrySend");
+                    return;
                 }
-                else
-                {
-                    activeSendLoading = false;
-                    new LateTask(() =>
-                    {
-                        // 現在のユーザーのトークンを取得して継続性を判断
-                        AmongUsClient.Instance.StartCoroutine(RequestInGameManager.GetOrCreateToken(currentToken =>
-                        {
-                            bool isContinuity = lastMessageSender == currentToken;
-                            GenerateMessage(textBox.text, scroller, true, "", isContinuity, false, true, ref nextTopY, ref contentBottomY);
-                            lastMessageSender = currentToken; // 送信者を更新
-                            textBox.SetText("");
-                            UpdateScrollerMax(scroller, contentBottomY);
-                        }, createIfMissing: false).WrapToIl2Cpp());
-                    }, 0f, "MessagesUI");
-                }
+                GenerateMessage(text, scroller, true, "", lastMessageSender == RequestInGameManager.PlayerSender,
+                    false, true, ref nextTopY, ref contentBottomY);
+                lastMessageSender = RequestInGameManager.PlayerSender;
+                if ((textBox.text?.Trim() ?? "") == text) textBox.SetText("");
+                UpdateScrollerMax(scroller, contentBottomY);
             }).WrapToIl2Cpp());
         }));
         sendButton.OnMouseOut = new();
@@ -96,75 +93,29 @@ public class MessagesUI
         {
             sendButton.transform.Find("Selected").gameObject.SetActive(true);
         }));
-        bool active = true;
-        LoadingUI.ShowLoadingUI(chatUI.transform, () => ModTranslation.GetString("RequestInGameLoading"), () => active);
-        AmongUsClient.Instance.StartCoroutine(RequestInGameManager.GetOrCreateToken(token =>
+        LoadingUI.ShowLoadingUI(chatUI.transform, () => ModTranslation.GetString("RequestInGameLoading"), () => loading);
+        GenerateMessage(thread.first_message, scroller, true, "", false, false, true, ref nextTopY, ref contentBottomY);
+        lastMessageSender = RequestInGameManager.PlayerSender;
+        UpdateScrollerMax(scroller, contentBottomY);
+        ModManager.Instance.StartCoroutine(RequestInGameManager.GetMessages(thread.thread_id, messages =>
         {
-            if (token == null)
+            loading = false;
+            if (chatUI == null) return;
+            if (messages == null)
             {
-                Logger.Error($"Failed to get token");
+                errorText.text = ModTranslation.GetString("RequestInGameReloadMessages");
+                return;
             }
-            else
+            foreach (var item in messages)
             {
-                AmongUsClient.Instance.StartCoroutine(RequestInGameManager.GetMessages(thread.thread_id, messages =>
-                {
-                    active = false;
-                    if (messages == null)
-                    {
-                        Logger.Error($"Failed to get messages");
-                    }
-                    else
-                    {
-                        new LateTask(() =>
-                        {
-                            string lastSender = "";
-                            bool lastTarget = false;
-                            GenerateMessage(thread.first_message, scroller, true, "", false, false, true, ref nextTopY, ref contentBottomY);
-                            lastMessageSender = token; // 最初のメッセージの送信者を設定
-                            int index = 1;
-                            foreach (var messageBase in messages)
-                            {
-                                switch (messageBase)
-                                {
-                                    case RequestInGameManager.Message message:
-                                        bool isMe = message.sender == token;
-                                        bool showAuthorForce = !isMe && lastTarget && lastSender != message.sender;
-                                        GenerateMessage(message.content, scroller, isMe, message.sender.Replace("github:", ""), lastSender == message.sender, showAuthorForce, true, ref nextTopY, ref contentBottomY);
-                                        lastSender = message.sender;
-                                        lastMessageSender = message.sender; // 最後のメッセージの送信者を更新
-                                        lastTarget = !isMe;
-                                        Logger.Debug($"Message: {message.content}");
-                                        index++;
-                                        break;
-                                    case RequestInGameManager.StatusUpdate statusUpdate:
-                                        GenerateMessage(
-                                            $"<color={statusUpdate.status.color}> {statusUpdate.status.mark} </color> " + ModTranslation.GetString("RequestInGame.UpdateStatusTo", $"\"{statusUpdate.status.status}\""),
-                                            scroller,
-                                            false,
-                                            ModTranslation.GetString("RequestInGame.UpdateStatus"),
-                                            lastSender == RequestInGameManager.StatusUpdater,
-                                            lastSender != RequestInGameManager.StatusUpdater,
-                                            false,
-                                            ref nextTopY,
-                                            ref contentBottomY,
-                                            enableWordWrapping: false,
-                                            renderMarkdown: false);
-                                        lastSender = RequestInGameManager.StatusUpdater;
-                                        lastMessageSender = RequestInGameManager.StatusUpdater; // 最後のメッセージの送信者を更新
-                                        lastTarget = true;
-                                        Logger.Debug($"Status: {statusUpdate.status.status}");
-                                        Logger.Debug($"Color: {statusUpdate.status.color}");
-                                        Logger.Debug($"Mark: {statusUpdate.status.mark}");
-                                        index++;
-                                        break;
-                                }
-                            }
-                            UpdateScrollerMax(scroller, contentBottomY);
-                        }, 0f, "MessagesUI");
-                    }
-                }).WrapToIl2Cpp());
+                if (item is not RequestInGameManager.Message message) continue;
+                bool isMe = message.sender == RequestInGameManager.PlayerSender;
+                GenerateMessage(message.content, scroller, isMe, message.sender, lastMessageSender == message.sender,
+                    false, true, ref nextTopY, ref contentBottomY);
+                lastMessageSender = message.sender;
             }
-        }, createIfMissing: false).WrapToIl2Cpp());
+            UpdateScrollerMax(scroller, contentBottomY);
+        }).WrapToIl2Cpp());
         return chatUI;
     }
     private static void ConfigureMessageScroller(Scroller scroller)

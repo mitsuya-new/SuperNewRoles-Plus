@@ -8,12 +8,23 @@ namespace SuperNewRoles.Mode;
 
 internal sealed class SHRFlightFrames
 {
+    internal const float Duration = 2f;
+    private const float SyncInterval = 0.5f;
+    internal const int MaximumFrames = (int)(Duration / SyncInterval) - 1;
     private int sent;
-    internal const int MaximumFrames = 20;
+
     internal void Reset() => sent = 0;
+
     internal bool Advance(float elapsed)
     {
-        int frame = System.Math.Min(MaximumFrames, (int)(System.Math.Max(0f, elapsed) * 10f));
+        if (!float.IsFinite(elapsed) || elapsed < SyncInterval) return false;
+        if (elapsed >= Duration)
+        {
+            sent = MaximumFrames;
+            return false;
+        }
+
+        int frame = (int)(elapsed / SyncInterval);
         if (frame <= sent) return false;
         sent = frame;
         return true;

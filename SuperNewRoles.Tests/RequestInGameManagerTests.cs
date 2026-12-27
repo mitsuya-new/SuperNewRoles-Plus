@@ -1,67 +1,26 @@
-using System.Collections.Generic;
-using SuperNewRoles.RequestInGame;
+﻿using SuperNewRoles.RequestInGame;
 using Xunit;
 
 namespace SuperNewRoles.Tests;
 
 public class RequestInGameManagerTests
 {
-    [Fact]
-    public void DisabledFormsDoNotCreateTokensOrReportNotifications()
+    [Theory]
+    [InlineData("short", "Title", "Bug")]
+    [InlineData("A valid description", "x", "Bug")]
+    [InlineData("A valid description", "Title", "Unknown")]
+    public void InvalidReportIsRejectedBeforeNetworkAccess(string description, string title, string category)
     {
-        Assert.False(RequestInGameManager.Available);
-        int tokenCallbacks = 0;
-        Assert.False(RequestInGameManager.GetOrCreateToken(token =>
-        {
-            tokenCallbacks++;
-            Assert.Null(token);
-        }, createIfMissing: true).MoveNext());
-        Assert.Equal(1, tokenCallbacks);
-        int notifications = 0;
-        Assert.False(RequestInGameManager.hasNotifications(unread =>
-        {
-            notifications++;
-            Assert.False(unread);
-        }).MoveNext());
-        Assert.Equal(1, notifications);
+        bool? result = null;
+        Assert.False(RequestInGameManager.SendReport(description, title, category, ok => result = ok).MoveNext());
+        Assert.False(result);
     }
 
     [Fact]
-    public void DisabledMailboxCompletesWithEmptyResults()
+    public void ReplyRequiresAThreadId()
     {
-        int callbacks = 0;
-        Assert.False(RequestInGameManager.GetThreads(threads =>
-        {
-            callbacks++;
-            Assert.Empty(threads);
-        }).MoveNext());
-        Assert.False(RequestInGameManager.GetMessages(null, messages =>
-        {
-            callbacks++;
-            Assert.Empty(messages);
-        }).MoveNext());
-        Assert.Equal(2, callbacks);
-    }
-
-    [Fact]
-    public void DirectSendCallsRejectRequestsWithoutModifyingOrUploadingData()
-    {
-        var data = new Dictionary<string, string> { ["local"] = "keep" };
-        int rejected = 0;
-        bool progress = false;
-        Assert.False(RequestInGameManager.SendReport("body", "title", "Bug", data, success =>
-        {
-            rejected++;
-            Assert.False(success);
-        }, _ => progress = true).MoveNext());
-        Assert.False(RequestInGameManager.SendMessage(null, null, success =>
-        {
-            rejected++;
-            Assert.False(success);
-        }).MoveNext());
-        Assert.Equal(2, rejected);
-        Assert.False(progress);
-        Assert.Single(data);
-        Assert.Equal("keep", data["local"]);
+        bool? result = null;
+        Assert.False(RequestInGameManager.SendMessage(null, "reply", ok => result = ok).MoveNext());
+        Assert.False(result);
     }
 }

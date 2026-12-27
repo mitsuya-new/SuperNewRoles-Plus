@@ -2,6 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using SuperNewRoles.Modules;
+using UnityEngine.Networking;
 
 namespace SuperNewRoles.RequestInGame;
 
@@ -42,7 +47,6 @@ public class RequestInGameManager
     }
     public abstract class MessageBase
     {
-        public abstract MessageType MsgType { get; }
         public virtual string message_id { get; }
         public virtual DateTime created_at { get; }
         public MessageBase(string message_id, string created_at)
@@ -50,11 +54,6 @@ public class RequestInGameManager
             this.message_id = message_id;
             this.created_at = DateTime.Parse(created_at);
         }
-    }
-    public enum MessageType
-    {
-        normal,
-        status,
     }
     public struct StatusData
     {
@@ -68,18 +67,8 @@ public class RequestInGameManager
             this.mark = mark;
         }
     }
-    public class StatusUpdate : MessageBase
-    {
-        public override MessageType MsgType => MessageType.status;
-        public StatusData status { get; }
-        public StatusUpdate(string message_id, string created_at, string status, string color, string mark) : base(message_id, created_at)
-        {
-            this.status = new StatusData(status, color, mark);
-        }
-    }
     public class Message : MessageBase
     {
-        public override MessageType MsgType => MessageType.normal;
         public string content { get; }
         public string sender { get; }
         public Message(string message_id, string created_at, string content, string sender) : base(message_id, created_at)
@@ -97,42 +86,151 @@ public class RequestInGameManager
         return fallback;
     }
 
-    public static bool Available => false;
-    public const string StatusUpdater = "StatusUpdater";
+    public static bool Available => true;
+    public const string PlayerSender = "player";
+    private static string _token;
 
-    public static IEnumerator GetOrCreateToken(Action<string> callback, bool createIfMissing = true)
+    private static string ReadToken(bool create)
     {
-        callback?.Invoke(null);
-        yield break;
+        if (_token != null) return _token;
+        try
+        {
+            string path = Path.Combine(SuperNewRolesPlugin.SecretDirectory, "PlusReportInbox.token");
+            if (File.Exists(path))
+            {
+                string saved = File.ReadAllText(path).Trim();
+                return System.Text.RegularExpressions.Regex.IsMatch(saved, @"\A[0-9a-f]{64}\z") ? _token = saved : null;
+            }
+            if (!create) return null;
+            string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, token);
+            return _token = token;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning($"Could not load the report inbox ({ex.GetType().Name}).");
+            return null;
+        }
     }
 
-    public static IEnumerator GetThreads(Action<List<Thread>> callback, bool unreadOnly = false)
-    {
-        callback?.Invoke(new List<Thread>());
-        yield break;
-    }
+    public static IEnumerator GetThreads(Action<List<Thread>> callback, bool unreadOnly = false) =>
+        Request(unreadOnly ? "?unread=1" : "", null, false, (_, rows) =>
+        {
+            var threads = new List<Thread>();
+            if (rows is List<object> entries)
+            {
+                foreach (var entry in entries)
+                {
+                    if (entry is not Dictionary<string, object> row) continue;
+                    threads.Add(new Thread(Field(row, "id"), Field(row, "title"), Field(row, "first_message"),
+                        Field(row, "created_at"), Field(row, "unread") == "1", "", null, null));
+                }
+            }
+            callback(threads);
+        });
 
     public static IEnumerator GetMessages(string thread_id, Action<List<MessageBase>> callback)
     {
-        callback?.Invoke(new List<MessageBase>());
-        yield break;
+        if (!Guid.TryParseExact(thread_id, "D", out _))
+        {
+            callback(null);
+            yield break;
+        }
+        yield return Request("/" + thread_id, null, false, (_, rows) =>
+        {
+            if (rows is not List<object> entries)
+            {
+                callback(null);
+                return;
+            }
+            var messages = new List<MessageBase>();
+            // The report form already displays the opening message above the replies.
+            foreach (var entry in System.Linq.Enumerable.Skip(entries, 1))
+            {
+                if (entry is not Dictionary<string, object> row) continue;
+                string sender = Field(row, "author") == "support" ? "SNR+ Support" : PlayerSender;
+                messages.Add(new Message(Field(row, "id"), Field(row, "created_at"), Field(row, "content"), sender));
+            }
+            callback(messages);
+        });
     }
 
     public static IEnumerator SendMessage(string thread_id, string text, Action<bool> callback)
     {
-        callback?.Invoke(false);
+        text = text?.Trim() ?? "";
+        if (!Guid.TryParseExact(thread_id, "D", out _) || text.Length is < 3 or > 4000) return Reject(callback);
+        return Request("/" + thread_id, new() { ["content"] = text }, false, (ok, _) => callback(ok));
+    }
+
+    public static IEnumerator SendReport(string description, string title, string type, Action<bool> callback)
+    {
+        title = title?.Trim() ?? "";
+        description = description?.Trim() ?? "";
+        if (title.Length is < 3 or > 120 || description.Length is < 10 or > 4000 ||
+            !Enum.TryParse(type, out RequestInGameType category) || !Enum.IsDefined(typeof(RequestInGameType), category))
+            return Reject(callback);
+        return Request("", new() { ["category"] = category.ToString(), ["title"] = title, ["content"] = description },
+            true, (ok, _) => callback(ok));
+    }
+
+    private static IEnumerator Reject(Action<bool> callback)
+    {
+        callback(false);
         yield break;
     }
 
-    public static IEnumerator SendReport(string description, string title, string type, Dictionary<string, string> additionalInfo, Action<bool> callback, Action<float> progressCallback = null)
-    {
-        callback?.Invoke(false);
-        yield break;
-    }
+    public static IEnumerator hasNotifications(Action<bool> callback) =>
+        GetThreads(threads => callback(threads.Count > 0), unreadOnly: true);
 
-    public static IEnumerator hasNotifications(Action<bool> callback)
+    private static string Field(Dictionary<string, object> row, string name) => row.GetValueOrDefault(name)?.ToString() ?? "";
+
+    private static IEnumerator Request(string path, Dictionary<string, object> body, bool create, Action<bool, object> callback)
     {
-        callback?.Invoke(false);
-        yield break;
+        string token = ReadToken(create);
+        if (token == null)
+        {
+            callback(false, null);
+            yield break;
+        }
+        var request = new UnityWebRequest(RoomDirectoryProtocol.DefaultEndpoint + "/reports" + path, body == null ? "GET" : "POST");
+        try
+        {
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.timeout = 15;
+            request.redirectLimit = 0;
+            request.SetRequestHeader("Authorization", "Bearer " + token);
+            if (body != null)
+            {
+                var eos = DestroyableSingleton<EOSManager>.InstanceExists ? EOSManager.Instance : null;
+                string puid = eos != null ? eos.ProductUserId : null;
+                if (!string.IsNullOrWhiteSpace(puid))
+                {
+                    byte[] identity = Encoding.UTF8.GetBytes("snr-plus-report-puid:" + puid.Trim().ToLowerInvariant());
+                    request.SetRequestHeader("X-SNR-Player-Key", Convert.ToHexString(SHA256.HashData(identity)).ToLowerInvariant());
+                }
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonParser.Serialize(body)));
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                Logger.Warning($"Report service request failed (HTTP {request.responseCode}).");
+                callback(false, null);
+                yield break;
+            }
+            object result;
+            try { result = JsonParser.Parse(request.downloadHandler.text); }
+            catch (Exception)
+            {
+                callback(false, null);
+                yield break;
+            }
+            callback(true, result);
+        }
+        finally
+        {
+            request.Dispose();
+        }
     }
 }

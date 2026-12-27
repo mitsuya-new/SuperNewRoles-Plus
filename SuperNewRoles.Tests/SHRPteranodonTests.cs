@@ -25,24 +25,25 @@ public class SHRPteranodonTests
         var frames = new SHRFlightFrames();
         Assert.False(frames.Advance(-1));
         Assert.False(frames.Advance(0));
-        Assert.True(frames.Advance(0.1f));
-        Assert.False(frames.Advance(0.1f));
+        Assert.False(frames.Advance(0.49f));
+        Assert.True(frames.Advance(0.5f));
+        Assert.False(frames.Advance(0.5f));
         Assert.True(frames.Advance(1.9f));
         Assert.False(frames.Advance(1f));
-        Assert.True(frames.Advance(2f));
+        Assert.False(frames.Advance(2f));
         Assert.False(frames.Advance(100f));
         frames.Reset();
-        Assert.True(frames.Advance(0.1f));
+        Assert.True(frames.Advance(0.5f));
     }
 
     [Fact]
-    public void FlightNeverSendsMoreThanTwentyIntermediateUpdates()
+    public void FlightSendsAtMostThreeIntermediateUpdatesBeforeLanding()
     {
         var frames = new SHRFlightFrames();
         int count = 0;
         for (int tick = 0; tick < 10000; tick++)
             if (frames.Advance(tick * 0.01f)) count++;
-        Assert.Equal(SHRFlightFrames.MaximumFrames, count);
+        Assert.Equal(3, count);
     }
     [Theory]
     [InlineData(0f, 10f, false, true)]

@@ -9,6 +9,11 @@
       "name": "READ_RATE_LIMITER",
       "namespace_id": "330630",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "REPORT_ADMIN_LIMITER",
+      "namespace_id": "330632",
+      "simple": { "limit": 30, "period": 60 }
     }
   ],
   "d1_databases": [

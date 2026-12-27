@@ -116,7 +116,13 @@ public sealed class SHRNeutralActionAbility : AbilityBase
         if (AmongUsClient.Instance?.AmHost != true || !ModeManager.IsMode(ModeId.SuperHostRoles)
             || AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started || AmongUsClient.Instance.IsGameOver
             || Player?.Data == null || Player.Data.Disconnected || !SHRGameLifecycle.IsReady) return;
-        if (!initialized) { initialized = true; Reset(true); }
+        if (!initialized)
+        {
+            if (Player.GetAbility<CreateLoversAbility>() is { _enabledTimeLimit: true }
+                && !SHRGameLifecycle.CanTickPlayerTimer(Player.Player)) return;
+            initialized = true;
+            Reset(true);
+        }
         if (Player.IsAlive() && MeetingHud.Instance == null && ExileController.Instance == null && !SHRAntiBlackout.Active && !Player.IsWaitingSpawn())
             RefreshControlRole();
         if (douseTarget == null) return;

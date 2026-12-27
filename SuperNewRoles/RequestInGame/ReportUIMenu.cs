@@ -1,11 +1,9 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Unity.IL2CPP.Utils.Collections;
 using AmongUs.Data;
 using SuperNewRoles.CustomOptions;
-using SuperNewRoles.CustomOptions.Categories;
 using SuperNewRoles.Modules;
 using TMPro;
 using UnityEngine;
@@ -144,24 +142,28 @@ public class ReportUIMenu
         PassiveButton passiveButton = Button_Send.AddComponent<PassiveButton>();
         passiveButton.Colliders = new Collider2D[] { passiveButton.GetComponent<Collider2D>() };
         passiveButton.OnClick = new();
+        bool sending = false;
+        var sendLabel = Button_Send.transform.Find("Text")?.GetComponent<TextMeshPro>();
+        string originalSendText = sendLabel != null ? sendLabel.text : "";
         passiveButton.OnClick.AddListener((UnityAction)(() =>
         {
-            if (!ValidateReport(descriptionTextBox.text, titleTextBox.text, out string errorMessage))
+            if (sending) return;
+            string title = titleTextBox.text?.Trim() ?? "";
+            string description = descriptionTextBox.text?.Trim() ?? "";
+            if (description.Length >= 10 && requestInGameType == RequestInGameType.Bug)
+                description = $"Map: {mapTextBox?.text}\nRole: {roleTextBox?.text}\nTiming: {timingTextBox?.text}\n{description}";
+            if (title.Length is < 3 or > 120 || description.Length is < 10 or > 4000)
             {
-                Logger.Error($"Report validation failed: {errorMessage}");
+                if (sendLabel != null) sendLabel.text = ModTranslation.GetString("RequestInGameInvalidReport");
+                return;
             }
-            else
+            if (sendLabel != null) sendLabel.text = originalSendText;
+            sending = true;
+            SendReport(reportUIMenu.transform, requestInGameType, description, title, success =>
             {
-                Logger.Info($"Report sent: {titleTextBox.text} - {descriptionTextBox.text}");
-                // 追加情報の取得（Bug時のみ）
-                Dictionary<string, string> extra = null;
-                string description = descriptionTextBox.text;
-                if (requestInGameType == RequestInGameType.Bug)
-                {
-                    description = $"マップ: {mapTextBox?.text}\n役職/機能: {roleTextBox?.text}\nタイミング: {timingTextBox?.text}\n{description}";
-                }
-                SendReport(reportUIMenu.transform, requestInGameType, description, titleTextBox.text, extra);
-            }
+                sending = false;
+                if (!success && sendLabel != null) sendLabel.text = ModTranslation.GetString("RequestInGameRetrySend");
+            });
         }));
         passiveButton.OnMouseOver = new();
         passiveButton.OnMouseOver.AddListener((UnityAction)(() =>
@@ -297,127 +299,19 @@ public class ReportUIMenu
         RequestInGameDraftStore.Clear(requestInGameType);
     }
 
-    private static bool ValidateReport(string description, string title, out string errorMessage)
+    private static void SendReport(Transform parent, RequestInGameType requestInGameType, string description, string title, Action<bool> completed)
     {
-        if (string.IsNullOrEmpty(description))
+        bool sending = true;
+        LoadingUI.ShowLoadingUI(parent, () => ModTranslation.GetString("RequestInGameSendingReport"), () => sending);
+        ModManager.Instance.StartCoroutine(RequestInGameManager.SendReport(description, title, requestInGameType.ToString(), success =>
         {
-            errorMessage = "Description cannot be empty";
-            return false;
-        }
-        if (string.IsNullOrEmpty(title))
-        {
-            errorMessage = "Title cannot be empty";
-            return false;
-        }
-        if (title.Length <= 2)
-        {
-            errorMessage = "Title must be longer than 2 characters";
-            return false;
-        }
-        if (description.Length <= 9)
-        {
-            errorMessage = "Description must be longer than 10 characters";
-            return false;
-        }
-        errorMessage = null;
-        return true;
-    }
-    private static void SendReport(Transform parent, RequestInGameType requestInGameType, string description, string title, Dictionary<string, string> extra = null)
-    {
-        bool isActive = true;
-        string text = ModTranslation.GetString("RequestInGameLoadingData");
-        LoadingUI.ShowLoadingUI(parent, () => text, () => isActive);
-        switch (requestInGameType)
-        {
-            case RequestInGameType.Bug:
-                AmongUsClient.Instance.StartCoroutine(RequestInGameManager.GetOrCreateToken(token =>
-                {
-                    if (string.IsNullOrEmpty(token))
-                    {
-                        Logger.Error($"Failed to get token");
-                        isActive = false;
-                    }
-                    else
-                    {
-                        text = ModTranslation.GetString("RequestInGameSendingReportProgress", 0);
-                        Dictionary<string, string> additionalInfo = new();
-                        additionalInfo["mode"] = Categories.ModeOption.ToString();
-                        additionalInfo["log_compressed"] = LogCompression.CompressAndEncryptLog(SNRLogListener.Instance.GetLogText());
-                        string errorLogData = BugReportErrorLogCollector.CollectAndCompress();
-                        if (!string.IsNullOrEmpty(errorLogData))
-                            additionalInfo[BugReportErrorLogCollector.PayloadKey] = errorLogData;
-                        string settingsData = BugReportSettingsCollector.CollectAndCompress();
-                        if (!string.IsNullOrEmpty(settingsData))
-                            additionalInfo["settings_data_compressed"] = settingsData;
-                        if (extra != null)
-                        {
-                            foreach (var kv in extra)
-                            {
-                                if (!string.IsNullOrEmpty(kv.Key)) additionalInfo[kv.Key] = kv.Value ?? string.Empty;
-                            }
-                        }
-
-                        AmongUsClient.Instance.StartCoroutine(RequestInGameManager.SendReport(description, title, RequestInGameType.Bug.ToString(), additionalInfo, success =>
-                        {
-                            if (!success)
-                            {
-                                Logger.Error($"Failed to send report");
-                            }
-                            else
-                            {
-                                Logger.Info($"Report sent: {title} - {description}");
-                                isActive = false;
-                                ClearDraftAfterSuccess(parent, requestInGameType);
-                                new LateTask(() =>
-                                {
-                                    CreateSuccessUI(parent.parent);
-                                    GameObject.Destroy(parent.gameObject);
-                                }, 0f, "ReportUIMenuShowSuccess");
-                            }
-                        }, progress =>
-                        {
-                            text = ModTranslation.GetString("RequestInGameSendingReportProgress", progress);
-                        }).WrapToIl2Cpp());
-                    }
-                }).WrapToIl2Cpp());
-                break;
-            default:
-                AmongUsClient.Instance.StartCoroutine(RequestInGameManager.GetOrCreateToken(token =>
-                {
-                    if (string.IsNullOrEmpty(token))
-                    {
-                        Logger.Error($"Failed to get token");
-                        isActive = false;
-                    }
-                    else
-                    {
-                        text = ModTranslation.GetString("RequestInGameSendingReportProgress", 0);
-                        Dictionary<string, string> additionalInfo = new();
-                        AmongUsClient.Instance.StartCoroutine(RequestInGameManager.SendReport(description, title, requestInGameType.ToString(), additionalInfo, success =>
-                        {
-                            if (!success)
-                            {
-                                Logger.Error($"Failed to send report");
-                            }
-                            else
-                            {
-                                Logger.Info($"Report sent: {title} - {description}");
-                                isActive = false;
-                                ClearDraftAfterSuccess(parent, requestInGameType);
-                                new LateTask(() =>
-                                {
-                                    CreateSuccessUI(parent.parent);
-                                    GameObject.Destroy(parent.gameObject);
-                                }, 0f, "ReportUIMenuShowSuccess");
-                            }
-                        }, progress =>
-                        {
-                            text = ModTranslation.GetString("RequestInGameSendingReportProgress", progress);
-                        }).WrapToIl2Cpp());
-                    }
-                }).WrapToIl2Cpp());
-                break;
-        }
+            sending = false;
+            completed(success);
+            if (!success || parent == null) return;
+            ClearDraftAfterSuccess(parent, requestInGameType);
+            CreateSuccessUI(parent.parent);
+            GameObject.Destroy(parent.gameObject);
+        }).WrapToIl2Cpp());
     }
     private static void CreateSuccessUI(Transform parent)
     {

@@ -117,9 +117,8 @@ public class SuicideTimerAbility : AbilityBase
 
     private void OnUpdate()
     {
-        if (MeetingHud.Instance != null || ExileController.Instance != null || !firstKilled
-            || (IsSHR && (AmongUsClient.Instance == null || AmongUsClient.Instance.IsGameOver
-                || !SHRGameLifecycle.IsReady)))
+        if (!firstKilled || (IsSHR ? !SHRGameLifecycle.CanTickPlayerTimer(Player?.Player)
+            : HudManager.Instance?.IsIntroDisplayed != false || MeetingHud.Instance != null || ExileController.Instance != null))
             return;
         if (Player == null || Player.Data == null || Player.IsDead() || Player.Data.Disconnected)
         {

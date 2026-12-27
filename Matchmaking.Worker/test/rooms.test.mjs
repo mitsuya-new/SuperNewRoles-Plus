@@ -27,6 +27,7 @@ class Database {
         },
         async all() { return { results: [...db.rows.values()].filter(r => r.expires_at > args[0] && (JSON.parse(r.payload).state ?? 'Lobby') === 'Lobby').sort((a, b) => b.updated_at - a.updated_at).slice(0, 100) }; },
         async run() {
+          if (sql.startsWith('DELETE FROM report_cooldowns')) return { meta: { changes: 0 } };
           if (sql.startsWith('INSERT')) {
             const [key, token_hash, ip_hash, payload, updated_at, expires_at] = args;
             if (db.rows.has(key) && db.rows.get(key).token_hash !== token_hash) return { meta: { changes: 0 } };

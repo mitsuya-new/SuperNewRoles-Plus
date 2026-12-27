@@ -87,7 +87,9 @@ public static class HudManagerShowIntroPatch
 {
     public static void Postfix(ref bool __result)
     {
-        if (!__result && ModHelpers.IsHnS())
+        if (__result) return;
+        SuperNewRoles.Mode.SHRGameLifecycle.OnIntroFinished();
+        if (ModHelpers.IsHnS())
         {
             Logger.Info("HudManagerShowIntroPatch");
             ExPlayerControl.LocalPlayer.SetKillTimerUnchecked(1f, 1f);

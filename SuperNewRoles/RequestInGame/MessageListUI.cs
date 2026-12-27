@@ -16,7 +16,7 @@ public class MessageListUI
         messageListUI.transform.localPosition = new(0f, 0f, -10f);
         bool active = true;
         LoadingUI.ShowLoadingUI(parent, () => ModTranslation.GetString("RequestInGameLoading"), () => active);
-        AmongUsClient.Instance.StartCoroutine(SafetyMailbox.LoadThreads(threads =>
+        ModManager.Instance.StartCoroutine(SafetyMailbox.LoadThreads(threads =>
         {
             if (threads == null)
             {
@@ -28,6 +28,7 @@ public class MessageListUI
                 active = false;
                 new LateTask(() =>
                 {
+                    if (messageListUI == null) return;
                     int index = 0;
                     Scroller scroller = messageListUI.GetComponent<Scroller>();
                     foreach (var thread in threads)
@@ -60,7 +61,8 @@ public class MessageListUI
                         {
                             messageTitleButton.transform.Find("Selected").gameObject.SetActive(true);
                         }));
-                        messageTitleButton.transform.Find("Text").GetComponent<TextMeshPro>().text = $"<color={thread.currentStatus.color}>{thread.currentStatus.mark}</color> {thread.title}";
+                        string title = thread.title.Replace("<", "＜").Replace(">", "＞");
+                        messageTitleButton.transform.Find("Text").GetComponent<TextMeshPro>().text = $"<color={thread.currentStatus.color}>{thread.currentStatus.mark}</color> {title}";
                         badge.gameObject.SetActive(thread.unread);
                         index++;
                     }

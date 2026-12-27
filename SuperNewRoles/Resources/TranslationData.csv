@@ -309,7 +309,7 @@ VersionUpdateReleaseNoteLoadingError,リリースノートの読み込みに失�
 VersionUpdateReleaseNoteNotFound,リリースノートが見つかりませんでした。,Release note not found.,未找到发行版信息,未找到發行版資訊
 
 # RequestInGame
-RequestInGameButtonText,ゲーム内メール機能は現在使えません！<br>バグ報告、要望、質問、感謝メールなどはGithubからお願いします,Bug reports，requests，questions，and thank you messages can be sent here,感谢您在此为我们反馈Bug，发送请求，提问,感謝您在此為我們報告Bug，發送請求，提問
+RequestInGameButtonText,SNR+へのバグ報告・要望・質問はこちらから,Send bug reports or suggestions to SNR+,向 SNR+ 提交错误报告或建议,向 SNR+ 提交錯誤報告或建議
 RequestInGameDiscordText,Discordはこちら,Join our Discord,加入我们的Discord,Discord 是這裡
 RequestInGameMailBox,受信箱,Mailbox,收件箱,收件箱
 RequestInGameUpperText,お問い合わせフォーム,Contact Form,联系表单,聯絡表單
@@ -340,7 +340,10 @@ RequestInGameLoading,読み込み中...,Loading...,加载中...,載入中...
 RequestInGameSendingReportProgress,レポートを送信中... ({0}%),Sending report... {0}%,发送报告中...{0}%,發送報告中...{0}%
 RequestInGame_MessageTooShort,メッセージが短すぎます。,The message is too short.,消息太短了。,消息太短了。
 RequestInGame_SuccessReport,成功,Success,成功,成功
-RequestInGame_SuccessReportText,送信しました。返信には時間がかかりますのでご了承ください。\n質問の場合は自動で返信されますので、数分後にご確認ください。,Sent. Please note that it may take some time to respond.\nIf it is a question，it will be automatically replied to，so please check it after a few minutes.,已发送，请注意回复！可能需要一定时间。若报告类型为：“提问”，系统将自动回复，请稍后几分钟查看。,已發送，請注意回覆！可能需要一定時間。若報告類型為“提問”，系統將自動回覆，請稍後幾分鐘查看。
+RequestInGame_SuccessReportText,SNR+に送信しました。返信はお問い合わせ画面の受信箱で確認できます。,Sent to SNR+. Check your inbox for replies.,已发送给 SNR+。请在收件箱中查看回复。,已發送給 SNR+。請在收件箱中查看回覆。
+RequestInGameInvalidReport,入力を確認,Check input,检查输入,檢查輸入
+RequestInGameRetrySend,送信失敗・再試行,Send failed · Retry,发送失败 · 重试,發送失敗 · 重試
+RequestInGameReloadMessages,読み込めませんでした。受信箱から開き直してください。,Unable to load. Reopen this conversation from the inbox.,无法加载。请从收件箱重新打开。,無法載入。請從收件箱重新開啟。
 RequestInGame_SuccessReportReturnButton,戻る,Return,返回,返回
 RequestInGame.UpdateStatusTo,{0} に変更されました,Changed to {0},已更改为{0},已更換為{0}
 RequestInGame.UpdateStatus,ステータス,Status,状态,狀態
