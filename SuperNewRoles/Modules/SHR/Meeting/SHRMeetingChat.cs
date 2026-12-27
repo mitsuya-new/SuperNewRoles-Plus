@@ -184,7 +184,7 @@ public static class SHRMeetingChat
         role = SHRCatSupport.ViewRole(viewer, subject, role);
         role = SHRSafecrackerAbility.ViewRole(viewer, subject, role);
         return subject.Data.IsDead ? GhostRole(ex.roleBase?.AssignedTeam ?? AssignedTeamType.Crewmate,
-            SHRCatSupport.IsImpostorTeam(ex)) : role;
+            SHRCatSupport.IsImpostorTeam(ex)) : SHRRoleAssignment.ResolveHideAndSeekRoleView(subject, viewer, role);
     }
 
     internal static RoleTypes GhostRole(AssignedTeamType team, bool impostorCat)
@@ -241,7 +241,9 @@ public static class SHRMeetingChat
         var originalRole = data.Role;
         try
         {
-            var role = overrideRole ?? GetCurrentViewRole(viewer, subject);
+            var role = overrideRole is { } requested
+                ? SHRRoleAssignment.ResolveHideAndSeekRoleView(subject, viewer, requested)
+                : GetCurrentViewRole(viewer, subject);
             if (hide && UsesChatMask(viewer) && HideSpeaker(viewer.Data.IsDead, dead, viewer.PlayerId == subject.PlayerId)) data.IsDead = true;
             if (!overrideDead.HasValue && SHRReviveSync.IsRestoring(subject, viewer)) data.IsDead = true;
             if (overrideDead.HasValue) data.IsDead = overrideDead.Value;

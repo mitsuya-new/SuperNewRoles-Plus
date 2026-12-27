@@ -9,7 +9,7 @@ namespace SuperNewRoles.Mode;
 public static class SHRRoleTypes
 {
     public static bool HasImplementedSupport(RoleId role) => role is
-        RoleId.Crewmate or RoleId.Impostor or RoleId.Sheriff or RoleId.RemoteSheriff or RoleId.Jackal
+        RoleId.Crewmate or RoleId.Impostor or RoleId.Sheriff or RoleId.RemoteSheriff or RoleId.Jackal or RoleId.Assassin or RoleId.Marlin
         or RoleId.SelfBomber or RoleId.Samurai or RoleId.WaveCannon or RoleId.SerialKiller
         or RoleId.SideKiller or RoleId.MadKiller or RoleId.EvilGuesser or RoleId.EvilGambler or RoleId.OverKiller
         or RoleId.Penguin or RoleId.NekoKabocha or RoleId.SuicideWisher or RoleId.Doppelganger or RoleId.Camouflager
@@ -37,6 +37,8 @@ public static class SHRRoleTypes
 
     public static RoleTypes? GetInitialRole(RoleId role) => role switch
     {
+        RoleId.Assassin => RoleTypes.Impostor,
+        RoleId.Marlin => RoleTypes.Crewmate,
         RoleId.RemoteSheriff => RoleTypes.Shapeshifter,
         RoleId.Chief => RoleTypes.Impostor,
         RoleId.Santa or RoleId.BlackSanta => RoleTypes.Impostor,

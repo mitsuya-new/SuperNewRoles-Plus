@@ -78,7 +78,7 @@ public class GuesserAbility : CustomMeetingButtonBase, IAbilityCount
     {
         error = null;
         var meeting = MeetingHud.Instance;
-        if (meeting == null || !(meeting.state is MeetingHud.MeetingStates.Discussion
+        if (meeting == null || Mode.AssassinMeeting.IsGuessMeeting(meeting) || !(meeting.state is MeetingHud.MeetingStates.Discussion
             or MeetingHud.MeetingStates.NotVoted or MeetingHud.MeetingStates.Voted)) error = "今は撃てません。";
         else if (Player.IsDead() || target == null || target == Player || target.IsDead() || target.Data.Disconnected)
             error = "自分以外の生存者を指定してください。";

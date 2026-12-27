@@ -272,6 +272,20 @@ public static class NameText
     }
     private static void UpdateAllVisible()
     {
+        if (Patches.HideAndSeekNames.Active)
+        {
+            foreach (var player in ExPlayerControl.ExPlayerControls)
+            {
+                if (player?.Player == null || player.Data?.Role == null) continue;
+                UpdateVisible(player, false);
+                var name = player.cosmetics?.nameText;
+                if (name == null) continue;
+                string display = player.AmOwner ? GetRoleInfoText(player) : Patches.HideAndSeekNames.HiddenName;
+                if (name.text != display) name.SetText(display);
+            }
+            return;
+        }
+
         HideRoleOnGhostAbility hideRoleOnGhostAbility = ExPlayerControl.LocalPlayer.GetAbility<HideRoleOnGhostAbility>();
         foreach (var player in ExPlayerControl.ExPlayerControls)
         {

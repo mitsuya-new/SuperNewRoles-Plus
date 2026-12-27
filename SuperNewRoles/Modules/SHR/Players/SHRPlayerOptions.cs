@@ -100,6 +100,12 @@ public static class SHRPlayerOptions
         var client = AmongUsClient.Instance;
         if (client == null || !client.AmHost || !ModeManager.IsMode(ModeId.SuperHostRoles)
             || !IsVanillaGuest(player)) return;
+        if (SHRRoleAssignment.HoldingHideAndSeekControls(player))
+        {
+            if (controlRole.HasValue) SHRRoleTypeUpdater.RequestUpdate((ExPlayerControl)player);
+            controlRole = null;
+            resetKill = false;
+        }
         int id = client.GetClientIdFromCharacter(player);
         if (id < 0) return;
         var manager = GameManager.Instance;
@@ -109,6 +115,18 @@ public static class SHRPlayerOptions
             AprilFoolsMode.IsAprilFoolsModeToggledOn));
         options.SetBool(BoolOptionNames.GhostsDoTasks, true);
         ExPlayerControl ex = player;
+        SHRResetTransport.CooldownReset pendingReset = default;
+        if (resetKill || resetAbility)
+        {
+            pendingReset = SHRResetTransport.IncludePendingReset(player, new(
+                resetKill ? killCooldown ?? KillCooldown(ex) : null,
+                resetAbility ? abilityCooldown ?? AbilityCooldown(ex) : null, protectedTarget));
+            resetKill = pendingReset.Kill.HasValue;
+            resetAbility = pendingReset.Ability.HasValue;
+            if (resetKill) killCooldown = pendingReset.Kill;
+            if (resetAbility) abilityCooldown = pendingReset.Ability;
+            protectedTarget = pendingReset.ProtectedTarget;
+        }
         if (SHRNeutralRoleAbility.Supports(ex.Role) && (SHRNeutralRoleAbility.VentEnabled(ex.Role) || ex.Role is RoleId.SchrodingersCat or RoleId.Safecracker && ex.CanUseVent()))
         {
             options.SetFloat(FloatOptionNames.EngineerCooldown, 0.001f);
@@ -309,7 +327,7 @@ public static class SHRPlayerOptions
             {
                 resetWriter.EndMessage();
                 client.SendOrDisconnect(writer);
-                SHRResetTransport.Schedule(player, resetWriter.ToByteArray(false), restoration);
+                SHRResetTransport.Schedule(player, resetWriter.ToByteArray(false), restoration, pendingReset);
             }
             else if (controlRole.HasValue)
             {

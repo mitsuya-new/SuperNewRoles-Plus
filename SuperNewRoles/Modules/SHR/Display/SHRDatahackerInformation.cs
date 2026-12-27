@@ -25,6 +25,7 @@ public static class SHRDatahackerInformation
     {
         if (viewer == subject || !SHRPlayerOptions.IsVanillaGuest(viewer)
             || subject?.Data == null || subject.Data.Disconnected || subject.notRealPlayer || SHRAntiBlackout.Active) return null;
+        if (SuperNewRoles.Patches.HideAndSeekNames.Active) return SuperNewRoles.Patches.HideAndSeekNames.HiddenName;
         string display = GetRoleName(viewer, subject);
         if (SHRCamouflagerController.IsActive && !SHRRoleNameDisplay.IsInMeeting && !viewer.Data.IsDead) return display;
         ExPlayerControl observer = viewer;
@@ -97,7 +98,7 @@ public static class SHRDatahackerInformation
             return ModHelpers.Cs(Datahacker.Instance.RoleColor, name);
         bool alliedImpostors = (observer.roleBase.AssignedTeam == AssignedTeamType.Impostor || SHRCatSupport.IsImpostorTeam(observer))
             && (target.roleBase.AssignedTeam == AssignedTeamType.Impostor || SHRCatSupport.IsImpostorTeam(target));
-        if (alliedImpostors) return ModHelpers.Cs(Palette.ImpostorRed, name) + relationship;
+        if (alliedImpostors || (observer.Role == RoleId.Marlin && SuperNewRoles.Roles.Crewmate.Marlin.KnowsImpostor(target))) return ModHelpers.Cs(Palette.ImpostorRed, name) + relationship;
         return relationship.Length > 0 || ChangedRoles.Contains(viewer.PlayerId) || ChangedRoles.Contains(subject.PlayerId)
             || Sent.ContainsKey((viewer.PlayerId, subject.PlayerId))
                 ? ModHelpers.Cs(UnityEngine.Color.white, name) + relationship : null;

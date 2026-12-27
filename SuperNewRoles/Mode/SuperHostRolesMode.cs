@@ -18,7 +18,7 @@ public sealed class SuperHostRolesMode : ModeBase<SuperHostRolesMode>
             foreach (var player in ExPlayerControl.ExPlayerControls)
                 if (SHRVanillaRpcRouter.CanAssignTasks(player)) player.AssignCustomTasks();
         });
-        SuperNewRoles.Events.WrapUpEvent.Instance.AddListener(_ => SHRKillRequests.Initialize());
+        SuperNewRoles.Events.WrapUpEvent.Instance.AddListener(_ => SHRKillRequests.Initialize(initialSpawn: false));
     }
     public override void OnGameEnd() => SHRPets.Restore();
     public override bool CheckWinCondition() => false;

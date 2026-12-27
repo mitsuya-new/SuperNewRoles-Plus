@@ -9,6 +9,20 @@ namespace SuperNewRoles.Tests;
 public class SHRResetTransportTests
 {
     [Fact]
+    public void OverlappingResetRequestsKeepBothTimersAndUseTheLatestDuration()
+    {
+        var ability = new SHRResetTransport.CooldownReset(null, 25f, null);
+        var kill = new SHRResetTransport.CooldownReset(30f, null, null);
+        var combined = ability.Merge(kill);
+        Assert.Equal(30f, combined.Kill);
+        Assert.Equal(25f, combined.Ability);
+
+        var updated = combined.Merge(new SHRResetTransport.CooldownReset(null, 12f, null));
+        Assert.Equal(30f, updated.Kill);
+        Assert.Equal(12f, updated.Ability);
+    }
+
+    [Fact]
     public void ResetRunsBeforeRestorationAndOnlyWhileTheRequestIsCurrent()
     {
         var scheduled = new List<(Action Action, float Delay)>();

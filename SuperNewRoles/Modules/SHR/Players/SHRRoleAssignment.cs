@@ -26,6 +26,32 @@ public static class SHRRoleAssignment
             _ => false
         };
     private static readonly Dictionary<byte, RoleTypes> VanillaRoles = new();
+    private static readonly Dictionary<byte, (RoleTypes Role, float ResumeAt)> HideAndSeekHiders = new();
+    private static readonly Dictionary<byte, RoleTypes> HideAndSeekSeekers = new();
+
+    internal static bool IsHideAndSeekHider(PlayerControl player)
+        => player != null && HideAndSeekHiders.ContainsKey(player.PlayerId);
+
+    internal static bool IsHideAndSeekSeeker(PlayerControl player)
+        => player != null && HideAndSeekSeekers.ContainsKey(player.PlayerId);
+
+    internal static bool HoldingHideAndSeekControls(PlayerControl viewer)
+        => viewer != null && HideAndSeekHiders.TryGetValue(viewer.PlayerId, out var start)
+            && (UnityEngine.Time.unscaledTime < start.ResumeAt || HudManager.Instance?.IsIntroDisplayed == true);
+
+    internal static RoleTypes ResolveHideAndSeekRoleView(PlayerControl subject, PlayerControl viewer, RoleTypes role)
+    {
+        if (subject != viewer)
+        {
+            if (subject?.Data is { IsDead: false } && HideAndSeekSeekers.TryGetValue(subject.PlayerId, out var seekerRole)
+                && IsUnmodded(viewer))
+                return seekerRole;
+            return role;
+        }
+        if (!HoldingHideAndSeekControls(viewer) || RoleManager.Instance.GetRole(role)?.IsImpostor != true) return role;
+        SHRRoleTypeUpdater.RequestUpdate((ExPlayerControl)subject);
+        return HideAndSeekHiders[viewer.PlayerId].Role;
+    }
     private static readonly Dictionary<byte, ExPlayerControl> PendingChanges = new();
     private static int assignmentGeneration;
     private sealed record IntroRequest(PlayerControl Viewer, PlayerControl[] Players, int ClientId, int Game, int Generation);
@@ -61,6 +87,8 @@ public static class SHRRoleAssignment
         InitializingViewers.Clear();
         InitialRoleViews.Clear();
         VanillaRoles.Clear();
+        HideAndSeekHiders.Clear();
+        HideAndSeekSeekers.Clear();
         PendingChanges.Clear();
         Capturing = AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
     }
@@ -74,6 +102,8 @@ public static class SHRRoleAssignment
         InitialRoleViews.Clear();
         Capturing = false;
         VanillaRoles.Clear();
+        HideAndSeekHiders.Clear();
+        HideAndSeekSeekers.Clear();
     }
 
     private static bool IsUnmodded(PlayerControl player)
@@ -96,7 +126,19 @@ public static class SHRRoleAssignment
     public static void PrepareModdedClients()
     {
         foreach (var player in PlayerControl.AllPlayerControls)
-            if (player?.Data?.Role != null) VanillaRoles[player.PlayerId] = player.Data.Role.Role;
+            if (player?.Data?.Role != null) VanillaRoles.TryAdd(player.PlayerId, player.Data.Role.Role);
+        if (ModHelpers.IsHnS())
+        {
+            foreach (var player in PlayerControl.AllPlayerControls)
+            {
+                if (player?.Data == null || player.Data.Disconnected ||
+                    !VanillaRoles.TryGetValue(player.PlayerId, out var nativeRole)) continue;
+                if (RoleManager.Instance.GetRole(nativeRole)?.IsImpostor == true)
+                    HideAndSeekSeekers[player.PlayerId] = nativeRole;
+                else if (IsUnmodded(player))
+                    HideAndSeekHiders[player.PlayerId] = (nativeRole, float.PositiveInfinity);
+            }
+        }
         SendTables(InitialRolePhase.ModdedPreparation);
     }
 
@@ -223,6 +265,7 @@ public static class SHRRoleAssignment
                     bool impostor = RoleManager.Instance.GetRole(vanilla)?.TeamType == RoleTeamTypes.Impostor;
                     var role = GetViewRole(((ExPlayerControl)subject)?.Role ?? RoleId.None, vanilla,
                         subject.PlayerId == viewer.PlayerId, IsUnmodded(subject), viewerRole, unmodded, impostor);
+                    role = ResolveHideAndSeekRoleView(subject, viewer, role);
                     if (writer != null && writer.Length + 32 > 1200)
                         Flush();
                     if (writer == null)
@@ -342,6 +385,11 @@ public static class SHRRoleAssignment
         foreach (var subject in first)
             messages.Add(IntroMessage(writer => SHRMeetingChat.WriteInitialRoleState(writer, viewer, subject, false)));
         SendIntroMessages(viewer, messages);
+        if (HideAndSeekHiders.TryGetValue(viewer.PlayerId, out var start))
+        {
+            int leadTime = GameManager.Instance?.LogicOptions?.TryCast<LogicOptionsHnS>()?.GetCrewmateLeadTime() ?? 10;
+            HideAndSeekHiders[viewer.PlayerId] = (start.Role, UnityEngine.Time.unscaledTime + UnityEngine.Mathf.Max(2, leadTime));
+        }
         Logger.Info($"Initial intro released viewer={viewer.PlayerId} restored={first.Length} remaining={remaining.Length} beforeTasks={beforeTasks}", "SHR.Assign");
         if (remaining.Length == 0)
         {

@@ -2505,3 +2505,20 @@ EnableOutOfBoundsReturn,場外復帰ボタンを有効にする,Enable out-of-bo
 TeruteruExileWinText,残念でした！僕の勝ちでーす☆,Too bad! I win! ☆,真遗憾！是我赢啦☆,真遺憾！是我贏啦☆
 MadJesterExileWinText,インポスターに勝利あれ！,Victory to the Impostors!,愿内鬼获胜！,願冒名頂替者獲勝！
 NiceRedRidingHoodHideGhostChat,復活可能な間は霊界チャットを非表示にする,Hide ghost chat while revival is possible,可复活时隐藏幽灵聊天,可復活時隱藏幽靈聊天
+Assassin,アサシン,Assassin,刺客,刺客
+AssassinIntro1,マーリンを当てて逆転勝利しよう,Find Marlin to turn the game around,找出梅林取得胜利,找出梅林取得勝利
+Assassin.Description,キルされるか追放される時に専用会議が始まります。生存者に投票してマーリンを当てるとインポスター陣営が勝利します。外すと自身が追放されます。,When killed or voted out you enter a special meeting. Vote for a living player. If they are Marlin the Impostors win. Otherwise you are ejected.,被击杀或投票放逐前会召开特殊会议。投票猜中梅林则伪装者获胜。猜错则自己被放逐。,被擊殺或投票放逐前會召開特殊會議。投票猜中梅林則內鬼獲勝。猜錯則自己被放逐。
+Assassin.Vote,マーリンだと思う生存者に投票してください。,Vote for the living player you think is Marlin.,请投票选出你认为是梅林的存活玩家。,請投票選出你認為是梅林的存活玩家。
+Assassin.Meeting,アサシンがマーリンを指名します。この会議で投票できるのはアサシンだけです。,The Assassin is guessing who Marlin is. Only the Assassin can vote in this meeting.,刺客正在猜测谁是梅林。本次会议只有刺客能投票。,刺客正在猜測誰是梅林。本次會議只有刺客能投票。
+Marlin,マーリン,Marlin,梅林,梅林
+MarlinIntro1,アサシンに正体を悟られないようにしよう,Keep your identity hidden from the Assassin,不要让刺客发现你的身份,不要讓刺客發現你的身分
+Marlin.Description,インポスターの名前が赤く見えるクルーメイトです。専用会議でアサシンに正体を当てられるとインポスター陣営が勝利します。,A Crewmate who sees the Impostors’ names in red. The Impostors win if the Assassin identifies you in the special meeting.,可以看到伪装者名字呈红色的船员。若刺客在特殊会议上猜中你的身份则伪装者获胜。,可以看到內鬼名字呈紅色的船員。若刺客在特殊會議上猜中你的身分則內鬼獲勝。
+Assassin.Description.SHR,キルされるか追放される時に専用会議が始まります。生存者に投票してマーリンを当てるとインポスター陣営が勝利します。外すと自身が追放されます。,When killed or voted out you enter a special meeting. Vote for a living player. If they are Marlin the Impostors win. Otherwise you are ejected.,被击杀或投票放逐前会召开特殊会议。投票猜中梅林则伪装者获胜。猜错则自己被放逐。,被擊殺或投票放逐前會召開特殊會議。投票猜中梅林則內鬼獲勝。猜錯則自己被放逐。
+Marlin.Description.SHR,インポスターの名前が赤く見えるクルーメイトです。専用会議でアサシンに正体を当てられるとインポスター陣営が勝利します。,A Crewmate who sees the Impostors’ names in red. The Impostors win if the Assassin identifies you in the special meeting.,可以看到伪装者名字呈红色的船员。若刺客在特殊会议上猜中你的身份则伪装者获胜。,可以看到內鬼名字呈紅色的船員。若刺客在特殊會議上猜中你的身分則內鬼獲勝。
+Assassin.PairOptionLabel,{0}<color=#FFFFFF>と</color>{1},{0}<color=#FFFFFF> and </color>{1},{0}<color=#FFFFFF>和</color>{1},{0}<color=#FFFFFF>和</color>{1}
+SHR.HnS.Cooldown.Kill,キル,Kill,击杀,擊殺
+SHR.HnS.Cooldown.Pet,ペット,Pet,宠物,寵物
+SHR.HnS.Cooldown.Phantom,ファントム,Phantom,幻象,幻象
+SHR.HnS.Cooldown.Shapeshift,変身,Shapeshift,变形,變形
+SHR.HnS.Cooldown.Cannon,波動砲,Cannon,波动炮,波動砲
+SHR.HnS.Cooldown.Ability,能力,Ability,技能,技能

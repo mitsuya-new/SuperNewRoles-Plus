@@ -11,6 +11,13 @@ namespace SuperNewRoles.Mode;
 
 internal static class SHRResetTransport
 {
+    internal readonly record struct CooldownReset(float? Kill, float? Ability, PlayerControl ProtectedTarget)
+    {
+        internal CooldownReset Merge(CooldownReset next)
+            => new(next.Kill ?? Kill, next.Ability ?? Ability,
+                next.Kill.HasValue ? next.ProtectedTarget : ProtectedTarget);
+    }
+
     private sealed class Pending
     {
         internal PlayerControl Player;
@@ -18,6 +25,8 @@ internal static class SHRResetTransport
         internal int Client;
         internal RoleId Role;
         internal byte[] LatestOptions;
+        internal CooldownReset Cooldowns;
+        internal bool ResetSent;
     }
 
     private static readonly Dictionary<byte, Pending> Resets = new();
@@ -40,16 +49,29 @@ internal static class SHRResetTransport
         return true;
     }
 
-    internal static void Schedule(PlayerControl player, byte[] resets, byte[] restore)
+    internal static CooldownReset IncludePendingReset(PlayerControl player, CooldownReset requested)
+    {
+        if (Resets.TryGetValue(player.PlayerId, out var pending)
+            && pending.Player == player && !pending.ResetSent && Valid(pending))
+            return pending.Cooldowns.Merge(requested);
+        return requested;
+    }
+
+    internal static void Schedule(PlayerControl player, byte[] resets, byte[] restore, CooldownReset cooldowns)
     {
         var client = AmongUsClient.Instance;
         var pending = new Pending
         {
             Player = player, Game = client.GameId, Client = client.GetClientIdFromCharacter(player),
             Role = ((ExPlayerControl)player).Role,
+            Cooldowns = cooldowns,
         };
         Resets[player.PlayerId] = pending;
-        ScheduleStages(Current, () => Send(resets, SendOption.None), () =>
+        ScheduleStages(Current, () =>
+        {
+            pending.ResetSent = true;
+            Send(resets, SendOption.None);
+        }, () =>
         {
             try
             {

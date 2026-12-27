@@ -13,7 +13,7 @@ public class SHRNunTests
     public void OnlyTheFirstCooldownUsesTheInitialCooldownSetting()
     {
         Assert.Equal(10f, SHRCrewActionAbility.CooldownAfterReset(RoleId.Nun, 30f, InitialCooldownType.TenSeconds, true));
-        Assert.Equal(0f, SHRCrewActionAbility.CooldownAfterReset(RoleId.Nun, 30f, InitialCooldownType.Immediate, true));
+        Assert.Equal(30f, SHRCrewActionAbility.CooldownAfterReset(RoleId.Nun, 30f, InitialCooldownType.Immediate, true));
         Assert.Equal(30f, SHRCrewActionAbility.CooldownAfterReset(RoleId.Nun, 30f, InitialCooldownType.TenSeconds, false));
         Assert.Equal(30f, SHRCrewActionAbility.CooldownAfterReset(RoleId.Nun, 30f, InitialCooldownType.Immediate, false));
     }

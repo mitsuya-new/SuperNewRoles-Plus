@@ -576,7 +576,14 @@ public static class RoleOptionMenu
         float posX = -1.27f + col * 1.63f;
         float posY = 0.85f - row * 0.38f;
         obj.transform.localPosition = new Vector3(posX, posY, -0.21f);
-        obj.transform.Find("Text").GetComponent<TextMeshPro>().text = $"<b><color=#{ColorUtility.ToHtmlStringRGB(roleOption.RoleColor)}>{roleName}</color></b>";
+        string label = ModHelpers.Cs(roleOption.RoleColor, roleName);
+        if (roleOption.RoleId == RoleId.Assassin)
+        {
+            var marlin = Roles.Crewmate.Marlin.Instance;
+            string marlinLabel = ModHelpers.Cs(marlin.RoleColor, ModTranslation.GetString(nameof(RoleId.Marlin)));
+            label = ModTranslation.GetString("Assassin.PairOptionLabel", label, marlinLabel);
+        }
+        obj.transform.Find("Text").GetComponent<TextMeshPro>().text = $"<b>{label}</b>";
         var passiveButton = obj.AddComponent<PassiveButton>();
         passiveButton.Colliders = new Collider2D[1];
         passiveButton.Colliders[0] = obj.GetComponent<BoxCollider2D>();

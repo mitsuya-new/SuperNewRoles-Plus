@@ -217,7 +217,7 @@ public static partial class AssignRoles
             // クルーメイト陣営のカスタム役職を割り当てる。
             AssignTickets(AssignTickets_HundredPercent[AssignedTeamType.Crewmate],
             AssignTickets_NotHundredPercent[AssignedTeamType.Crewmate],
-            false, MaxCrews, hideAndSeek);
+            false, MaxCrews - ExPlayerControl.ExPlayerControls.Count(p => p.Role == RoleId.Marlin), hideAndSeek);
 
             // Modifierの選出
             AssignModifiers();
@@ -324,6 +324,33 @@ public static partial class AssignRoles
 
         return shouldSkip;
     }
+    private static bool TryAssignAssassinPair(List<PlayerControl> impostors)
+    {
+        if (ModHelpers.IsHnS() || ExPlayerControl.ExPlayerControls.Count(p => p.Role == RoleId.Marlin) >= MaxCrews)
+            return false;
+
+        var crew = PlayerControl.AllPlayerControls.ToArray().Where(player =>
+            player?.Data?.Role != null && !player.Data.Disconnected && !player.Data.IsDead &&
+            !player.Data.Role.IsImpostor && player.Data.Role.IsSimpleRole &&
+            ((ExPlayerControl)player).Role is RoleId.None or RoleId.Crewmate).ToList();
+        if (crew.Count == 0) return false;
+
+        var assassin = SelectPairRecipient(impostors, RoleId.Assassin);
+        var marlin = SelectPairRecipient(crew, RoleId.Marlin);
+        impostors.Remove(assassin);
+        AssignRole(marlin, RoleId.Marlin);
+        AssignRole(assassin, RoleId.Assassin);
+        return true;
+    }
+
+    private static PlayerControl SelectPairRecipient(List<PlayerControl> pool, RoleId role)
+    {
+        if (RoleAssignmentFairnessRuntime.TrySelectCustomRolePlayer(pool, role, out int index, out var pending) &&
+            RoleAssignmentFairnessRuntime.Record(pending))
+            return pool[index];
+        return pool[pool.GetRandomIndex()];
+    }
+
     internal static bool IsCustomRoleCandidate(bool isSimpleRole, RoleTypes vanillaRole, bool hideAndSeek)
         => isSimpleRole || (hideAndSeek && vanillaRole == RoleTypes.Engineer);
 
@@ -359,7 +386,16 @@ public static partial class AssignRoles
                 tickets_hundred.RemoveAt(ticketIndex);
 
             RoleId roleId = selectedTicket.RoleOption.RoleId;
-            if (TryAssignTeamRole(roleId, targetPlayers, ref maxBeans))
+            if (roleId == RoleId.Assassin)
+            {
+                if (TryAssignAssassinPair(targetPlayers))
+                {
+                    AssignedRoleIds.Add(RoleId.Assassin);
+                    AssignedRoleIds.Add(RoleId.Marlin);
+                    maxBeans--;
+                }
+            }
+            else if (TryAssignTeamRole(roleId, targetPlayers, ref maxBeans))
             {
                 AssignedRoleIds.Add(roleId);
             }
@@ -410,7 +446,16 @@ public static partial class AssignRoles
                 tickets_not_hundred.RemoveAll(x => x.RoleOption.RoleId == selectedTicket.RoleOption.RoleId);
 
             RoleId roleId = selectedTicket.RoleOption.RoleId;
-            if (TryAssignTeamRole(roleId, targetPlayers, ref maxBeans))
+            if (roleId == RoleId.Assassin)
+            {
+                if (TryAssignAssassinPair(targetPlayers))
+                {
+                    AssignedRoleIds.Add(RoleId.Assassin);
+                    AssignedRoleIds.Add(RoleId.Marlin);
+                    maxBeans--;
+                }
+            }
+            else if (TryAssignTeamRole(roleId, targetPlayers, ref maxBeans))
             {
                 AssignedRoleIds.Add(roleId);
             }

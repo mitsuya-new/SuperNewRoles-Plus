@@ -83,7 +83,8 @@ public static class SHRRoleNameDisplay
         }
         if (SHRAntiBlackout.Active || Time.unscaledTime < nextUpdate) return;
         nextUpdate = Time.unscaledTime + 0.5f;
-        SHRMadKillerSupport.Update();
+        bool hideAndSeek = SuperNewRoles.Patches.HideAndSeekNames.Active;
+        if (!hideAndSeek) SHRMadKillerSupport.Update();
 
         Remove.Clear();
         foreach (var pair in Sent)
@@ -143,7 +144,9 @@ public static class SHRRoleNameDisplay
             display += SHRVultureReportNotice.Text(player.PlayerId);
             if (IsUnmodded(player) && !string.IsNullOrEmpty(SHRTeleporterNotice.Text))
                 display += "\n" + SHRTeleporterNotice.Text;
-            display = FormatForViewer(player, display);
+            display = hideAndSeek && IsUnmodded(player)
+                ? roleInfo + SHRHideAndSeekCooldownDisplay.GetText(exPlayer)
+                : FormatForViewer(player, display);
             if (Sent.TryGetValue(player.PlayerId, out var previous)
                 && previous.Player == player && previous.Display == display) continue;
             if (display == original && !Sent.ContainsKey(player.PlayerId)) continue;

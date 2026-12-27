@@ -46,8 +46,10 @@ public static class SHRRoleTypeUpdater
         if (UnityEngine.Time.unscaledTime < nextUpdate) return;
         foreach (var pair in pending.ToArray())
         {
-            pending.Remove(pair.Key);
             var player = pair.Value.Player;
+            if (player?.Data != null && !player.Data.Disconnected && player.IsAlive()
+                && SHRRoleAssignment.HoldingHideAndSeekControls(player.Player)) continue;
+            pending.Remove(pair.Key);
             if (player?.Data == null || ExPlayerControl.ById(pair.Key) != player
                 || !IsCurrent(pair.Value.Role, player.Role, player.IsAlive(), !player.Data.Disconnected)
                 || !SHRPlayerOptions.IsVanillaGuest(player.Player)) continue;

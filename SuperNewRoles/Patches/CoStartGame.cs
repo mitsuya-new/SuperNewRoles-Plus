@@ -43,6 +43,7 @@ class AmongUsClientStartPatch
             // ResetAllListener が先。後だと SetUpExPlayers で登録した切断リスナーが即消える
             EventListenerManager.ResetAllListener();
             AssignRoles.ClearAssignmentSets();
+            AssassinMeeting.Clear();
             FixAfterMeetingVent.RegisterListener();
             ExPlayerControl.SetUpExPlayers();
             ProctedMessager.Init();

@@ -256,7 +256,7 @@ public static class MeetingHudCheckForEndVotingPatch
 {
     public static bool Prefix(MeetingHud __instance)
     {
-        if (Mode.SHRBalancerMeeting.Active) return false;
+        if (Mode.SHRBalancerMeeting.Active || Mode.AssassinMeeting.IsGuessMeeting(__instance)) return false;
         if (BalancerAbility.BalancingAbility != null && BalancerAbility.currentMeetingHud == __instance)
             return false;
         if (__instance.playerStates.All((PlayerVoteArea ps) => ps.AmDead || ps.DidVote))

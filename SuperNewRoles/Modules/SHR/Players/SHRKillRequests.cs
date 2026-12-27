@@ -3,6 +3,7 @@ using HarmonyLib;
 using SuperNewRoles.CustomOptions.Categories;
 using SuperNewRoles.Modules;
 using SuperNewRoles.Roles.Ability;
+using SuperNewRoles.Roles.Ability.CustomButton;
 using UnityEngine;
 
 namespace SuperNewRoles.Mode;
@@ -34,15 +35,18 @@ public static class SHRKillRequests
 
     internal static float InitialCooldown(float cooldown, InitialCooldownType setting) => setting switch
     {
-        InitialCooldownType.Immediate => 0f,
+        InitialCooldownType.Immediate => cooldown,
         InitialCooldownType.OneThird => cooldown / 3f,
         _ => 10f,
     };
 
+    internal static float SpawnCooldown(float configured, InitialCooldownType setting, bool initialSpawn)
+        => initialSpawn ? InitialCooldown(configured, setting) : configured;
+
     internal static bool NeedsInitialReset(bool impostorControls, float initial)
         => impostorControls && System.Math.Abs(initial - 10f) > 0.001f;
 
-    public static void Initialize()
+    public static void Initialize(bool initialSpawn = true)
     {
         if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost
             || !ModeManager.IsMode(ModeId.SuperHostRoles)) return;
@@ -50,12 +54,36 @@ public static class SHRKillRequests
         foreach (var player in PlayerControl.AllPlayerControls)
         {
             if (!SHRPlayerOptions.IsVanillaGuest(player)) continue;
-            float initial = InitialCooldown(SHRPlayerOptions.KillCooldown(player), GameSettingOptions.InitialCooldown);
+            float configured = SHRPlayerOptions.KillCooldown(player);
+            float initial = SpawnCooldown(configured, GameSettingOptions.InitialCooldown, initialSpawn);
             ReadyAt[player.PlayerId] = Time.unscaledTime + initial;
             var role = SHRMeetingChat.GetCurrentViewRole(player, player);
-            bool reset = NeedsInitialReset(RoleManager.Instance.GetRole(role)?.IsImpostor == true, initial);
+            bool hasKillControls = RoleManager.Instance.GetRole(role)?.IsImpostor == true;
+            bool reset = initialSpawn ? NeedsInitialReset(hasKillControls, initial) : hasKillControls;
             SHRPlayerOptions.Send(player, killCooldown: reset ? initial : null, resetKill: reset);
         }
+    }
+
+    internal static PlayerControl FindHideAndSeekPetTarget(PlayerControl player)
+    {
+        if (!SHRRoleAssignment.IsHideAndSeekHider(player) || SHRRoleAssignment.HoldingHideAndSeekControls(player)
+            || !SHRPlayerOptions.IsVanillaGuest(player) || !SHRAbilityTriggerPatches.CanActivate(player))
+            return null;
+
+        ExPlayerControl killer = player;
+        var ability = killer.GetAbility<CustomKillButtonAbility>();
+        if (ability == null || ability.OnlyCrewmates || !ability.CanKill()
+            || !SHRNeutralRoleAbility.UsesImpostorControls(killer.Role)
+            || SHRNeutralActionAbility.UsesKillInput(killer.Role)
+            || killer.GetAbility<SHRBlackHatHackerAbility>() != null
+            || killer.GetAbility<WaveCannonAbility>()?.SHRController?.Busy == true)
+            return null;
+
+        return TargetCustomButtonBase.SetTarget(targetingPlayer: player, isTargetable: target =>
+            target?.Player != null && SHRRoleAssignment.IsHideAndSeekSeeker(target.Player) &&
+            !target.Player.onLadder && !target.Player.inMovingPlat &&
+            ability.IsTargetable?.Invoke(target) != false &&
+            !SHRWaveCannonController.IsProtected(target));
     }
 
     public static bool Prefix(PlayerControl __instance, PlayerControl target)

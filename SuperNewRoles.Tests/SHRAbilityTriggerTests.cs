@@ -22,7 +22,7 @@ public class SHRAbilityTriggerTests
     }
 
     [Theory]
-    [InlineData(SuperNewRoles.CustomOptions.Categories.InitialCooldownType.Immediate, 0f)]
+    [InlineData(SuperNewRoles.CustomOptions.Categories.InitialCooldownType.Immediate, 27f)]
     [InlineData(SuperNewRoles.CustomOptions.Categories.InitialCooldownType.OneThird, 9f)]
     [InlineData(SuperNewRoles.CustomOptions.Categories.InitialCooldownType.TenSeconds, 10f)]
     public void VanillaKillInitialCooldownUsesSharedGameSetting(

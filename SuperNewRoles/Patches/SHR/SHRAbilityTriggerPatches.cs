@@ -14,6 +14,9 @@ namespace SuperNewRoles.Mode;
 public static class SHRAbilityTriggerPatches
 {
     private static readonly Dictionary<byte, object> phantomRecoveries = new();
+    private const float SeekerPetWindow = 0.45f;
+    private sealed record SeekerPetAttempt(int GameId, PlayerControl Player, RoleId Role, PlayerControl Target, float ExpiresAt);
+    private static readonly Dictionary<byte, SeekerPetAttempt> SeekerPetAttempts = new();
     private static bool IsHostMode => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost
         && ModeManager.IsMode(ModeId.SuperHostRoles);
 
@@ -82,13 +85,73 @@ public static class SHRAbilityTriggerPatches
 
     private static void HandlePet(PlayerControl player)
     {
+        if (TryHandleSeekerPet(player)) return;
+        ActivatePetAbility(player, cancelPet: true);
+    }
+
+    private static bool TryHandleSeekerPet(PlayerControl player)
+    {
+        if (!SHRRoleAssignment.IsHideAndSeekHider(player) || !CanActivate(player)) return false;
+        ExPlayerControl ex = player;
+        var client = AmongUsClient.Instance;
+        float now = Time.unscaledTime;
+        if (SeekerPetAttempts.TryGetValue(player.PlayerId, out var first) && first.GameId == client.GameId
+            && first.Player == player && first.Role == ex.Role)
+        {
+            if (now > first.ExpiresAt) CompleteSinglePet(first);
+            else
+            {
+                SeekerPetAttempts.Remove(player.PlayerId);
+                CancelPet(player);
+                if (SHRKillRequests.FindHideAndSeekPetTarget(player) == first.Target
+                    && SHRKillRequests.RemainingCooldown(player) <= 0f)
+                    SHRKillRequests.Prefix(player, first.Target);
+                return true;
+            }
+        }
+
+        var target = SHRKillRequests.FindHideAndSeekPetTarget(player);
+        if (target == null) return false;
+
+        CancelPet(player);
+        var attempt = new SeekerPetAttempt(client.GameId, player, ex.Role, target, now + SeekerPetWindow);
+        SeekerPetAttempts[player.PlayerId] = attempt;
+        new LateTask(() => CompleteSinglePet(attempt), SeekerPetWindow, "SHR Hide and Seek pet input");
+        return true;
+    }
+
+    private static void CompleteSinglePet(SeekerPetAttempt attempt)
+    {
+        if (attempt.Player == null || !SeekerPetAttempts.TryGetValue(attempt.Player.PlayerId, out var current)
+            || !ReferenceEquals(current, attempt)) return;
+        SeekerPetAttempts.Remove(attempt.Player.PlayerId);
+        if (AmongUsClient.Instance?.GameId != attempt.GameId || !CanActivate(attempt.Player)
+            || ((ExPlayerControl)attempt.Player)?.Role != attempt.Role) return;
+        ActivatePetAbility(attempt.Player, cancelPet: false);
+    }
+
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.CoStartGame))]
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnDisconnected))]
+    private static class ClearSeekerPetAttemptsPatch
+    {
+        private static void Prefix() => SeekerPetAttempts.Clear();
+    }
+
+    private static void ActivatePetAbility(PlayerControl player, bool cancelPet)
+    {
         var ability = Find(player, SHRAbilityTrigger.Pet);
         Logger.Debug($"Pet received player={player.PlayerId} handler={ability != null} allowed={CanActivate(player)}", "SHR.Controls");
         if (ability == null || !CanActivate(player)) return;
         if (!ability.TryConsumeInput(Time.unscaledTime)) return;
+        if (cancelPet) CancelPet(player);
+        Activate(player, ability, SHRAbilityTrigger.Pet);
+    }
+
+    private static void CancelPet(PlayerControl player)
+    {
         player.MyPhysics.RpcCancelPet();
         player.MyPhysics.CancelPet();
-        Activate(player, ability, SHRAbilityTrigger.Pet);
     }
 
     internal static SHRAbilityTrigger GetShapeshiftTrigger(bool isSelf)

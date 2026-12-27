@@ -98,7 +98,7 @@ public sealed class SHRTestRoleAbility : AbilityBase
         var trigger = new SHRAbilityTriggerAbility(TriggerFor(Player.Role), _ => Use(),
             CanUse, cooldown);
         Player.AttachAbility(trigger, new AbilityParentAbility(this));
-        SubscribeWithAbility(WrapUpEvent.Instance, _ => ResetInitialCooldown(cooldown));
+        SubscribeWithAbility(WrapUpEvent.Instance, _ => ResetSpawnCooldown(cooldown, initialSpawn: false));
         if (Player.Role == RoleId.Tasker)
             SubscribeWithAbility(FixedUpdateEvent.Instance, () =>
             {
@@ -126,14 +126,11 @@ public sealed class SHRTestRoleAbility : AbilityBase
         if (roundReady) Configure();
     }
 
-    private void ResetInitialCooldown(float cooldown)
+    private void ResetSpawnCooldown(float cooldown, bool initialSpawn = true)
     {
-        readyAt = Time.unscaledTime + (Player.Role == RoleId.Tasker ? 0f : GameSettingOptions.InitialCooldown switch
-        {
-            InitialCooldownType.Immediate => 0f,
-            InitialCooldownType.OneThird => cooldown / 3f,
-            _ => 10f,
-        });
+        float remaining = Player.Role == RoleId.Tasker ? 0f :
+            SHRKillRequests.SpawnCooldown(cooldown, GameSettingOptions.InitialCooldown, initialSpawn);
+        readyAt = Time.unscaledTime + remaining;
         Player.GetAbility<SHRAbilityTriggerAbility>()?.ResetCooldown(Time.unscaledTime, readyAt - Time.unscaledTime);
         SHRPlayerOptions.Send(Player.Player, abilityCooldown: Mathf.Max(0f, readyAt - Time.unscaledTime), resetAbility: true);
     }
@@ -239,11 +236,11 @@ public sealed class SHRTestRoleAbility : AbilityBase
         {
             case RoleId.WaveCannon:
                 SendRoleView(Player.Player, Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(WaveCannon.WaveCannonCooldown);
+                ResetSpawnCooldown(WaveCannon.WaveCannonCooldown);
                 break;
             case RoleId.Samurai:
                 SendRoleView(Player.Player, Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(Samurai.SamuraiKillCooldown);
+                ResetSpawnCooldown(Samurai.SamuraiKillCooldown);
                 break;
             case RoleId.Tasker:
                 SetSelfRole(Player.Player, SHRRoleTypes.GetTaskerRole(Tasker.TaskerCanKill, false));
@@ -252,23 +249,23 @@ public sealed class SHRTestRoleAbility : AbilityBase
                 break;
             case RoleId.SelfBomber:
                 SendRoleView(Player.Player, Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(SelfBomber.SelfBomberCooldown);
+                ResetSpawnCooldown(SelfBomber.SelfBomberCooldown);
                 break;
             case RoleId.Jackal:
                 SetSelfRole(Player.Player, PhantomAbilityCompleted ? RoleTypes.Impostor : RoleTypes.Phantom);
-                ResetInitialCooldown(Player.GetAbility<JackalAbility>().JackData.SidekickCooldown);
+                ResetSpawnCooldown(Player.GetAbility<JackalAbility>().JackData.SidekickCooldown);
                 break;
             case RoleId.SideKiller:
                 SetSelfRole(Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(SideKiller.SideKillerKillCooldown);
+                ResetSpawnCooldown(SideKiller.SideKillerKillCooldown);
                 break;
             case RoleId.Penguin:
                 SetSelfRole(Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(Penguin.PenguinCooldown);
+                ResetSpawnCooldown(Penguin.PenguinCooldown);
                 break;
             case RoleId.SuicideWisher:
                 SetSelfRole(Player.Player, RoleTypes.Phantom);
-                ResetInitialCooldown(SuicideWisher.SuicideWisherCoolTime);
+                ResetSpawnCooldown(SuicideWisher.SuicideWisherCoolTime);
                 break;
         }
     }
@@ -290,6 +287,7 @@ public sealed class SHRTestRoleAbility : AbilityBase
     {
         if (viewer.AmOwner) return;
         if (SHRAntiBlackout.Active && !allowDuringTransition && SHRPlayerOptions.IsVanillaGuest(viewer)) return;
+        role = SHRRoleAssignment.ResolveHideAndSeekRoleView(subject, viewer, role);
         if (!allowDuringTransition && SHRRoleAssignment.InitialRoleViewMatches(viewer, subject, role)) return;
         int id = AmongUsClient.Instance.GetClientIdFromCharacter(viewer);
         if (id < 0)

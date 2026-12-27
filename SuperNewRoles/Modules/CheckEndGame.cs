@@ -113,7 +113,7 @@ public static class CheckGameEndPatch
 
     public static bool HandleGameEndCheck(bool isHnS)
     {
-        if (EndGamer.HasPendingWin) return false;
+        if (EndGamer.HasPendingWin || AssassinMeeting.Active) return false;
         if (CustomOptionManager.DebugMode && CustomOptionManager.DebugModeNoGameEnd)
         {
             SuperNewRoles.Events.PostMeetingSpawnTracker.ConfirmMeetingContinued();
