@@ -124,6 +124,7 @@ public static class OnboardingPopup
     private static TextMeshPro[] _bugReportCaptionTmps = Array.Empty<TextMeshPro>();
     private static GameObject[] _bugReportImageObjects = Array.Empty<GameObject>();
     private static SpriteRenderer[] _bugReportImageRenderers = Array.Empty<SpriteRenderer>();
+    private static TextMeshPro[] _bugReportLogoMarks = Array.Empty<TextMeshPro>();
     private static TextMeshPro[] _flexColumnTmps = Array.Empty<TextMeshPro>();
 
     // AnalyticsButton は実ボタンとして使わず、Next/Back ボタンのテンプレートとしてだけ使う。
@@ -428,6 +429,7 @@ public static class OnboardingPopup
 
         _bugReportImageObjects = new GameObject[3];
         _bugReportImageRenderers = new SpriteRenderer[3];
+        _bugReportLogoMarks = new TextMeshPro[2];
         float imgZ = GetPopupForegroundZ(0.04f);
         for (int i = 0; i < 3; i++)
         {
@@ -438,6 +440,18 @@ public static class OnboardingPopup
             sr.enabled = false;
             _bugReportImageObjects[i] = go;
             _bugReportImageRenderers[i] = sr;
+            if (i < _bugReportLogoMarks.Length)
+            {
+                var mark = CreateBodyTextSibling($"OnboardingBugReportLogoPlus{i + 1}");
+                mark.transform.SetParent(go.transform, false);
+                mark.alignment = TextAlignmentOptions.Center;
+                mark.enableWordWrapping = false;
+                mark.enableAutoSizing = false;
+                mark.fontStyle = FontStyles.Bold;
+                mark.fontSize = 8f;
+                mark.text = "<color=#00f2fc>+</color>";
+                _bugReportLogoMarks[i] = mark;
+            }
             go.SetActive(false);
         }
 
@@ -593,6 +607,8 @@ public static class OnboardingPopup
             sr.sprite = sprite;
             sr.enabled = sprite != null;
             sr.color = Color.white;
+            if (i < _bugReportLogoMarks.Length)
+                PositionBugReportLogoMark(_bugReportLogoMarks[i], sprite, i);
             RegisterAnimatedContent(imgGo.transform, imgGo.transform.localPosition);
 
             var cap = _bugReportCaptionTmps[i];
@@ -614,6 +630,26 @@ public static class OnboardingPopup
         _bugReportFooterTmp.rectTransform.sizeDelta = new Vector2(13.5f, 1.8f);
         _bugReportFooterTmp.gameObject.SetActive(true);
         RegisterAnimatedContent(_bugReportFooterTmp.transform, footerPos);
+    }
+
+    private static void PositionBugReportLogoMark(TextMeshPro mark, Sprite screenshot, int imageIndex)
+    {
+        mark.gameObject.SetActive(screenshot != null);
+        if (screenshot == null) return;
+
+        // The first two screenshots show different logo sizes and positions.
+        var anchor = imageIndex == 0 ? new Vector2(0.977f, 0.48f) : new Vector2(0.683f, 0.72f);
+        float widthFraction = imageIndex == 0 ? 0.041f : 0.032f;
+        Bounds imageBounds = screenshot.bounds;
+        mark.ForceMeshUpdate();
+        Bounds glyph = mark.textBounds;
+        if (glyph.size.x <= 0f) return;
+        float scale = imageBounds.size.x * widthFraction / glyph.size.x;
+        mark.transform.localScale = Vector3.one * scale;
+        mark.transform.localPosition = new Vector3(
+            Mathf.Lerp(imageBounds.min.x, imageBounds.max.x, anchor.x) - glyph.center.x * scale,
+            Mathf.Lerp(imageBounds.min.y, imageBounds.max.y, anchor.y) - glyph.center.y * scale,
+            -0.02f);
     }
 
     private static void RegisterAnimatedContent(Transform target, Vector3 baseLocalPosition)

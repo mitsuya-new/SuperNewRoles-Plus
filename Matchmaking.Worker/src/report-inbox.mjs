@@ -48,7 +48,10 @@ article p{white-space:pre-wrap;margin:.5rem 0 0}
   <div class="inbox">
     <section aria-label="報告一覧"><ol id="threads"></ol><button id="older" hidden>さらに表示</button></section>
     <section id="thread" hidden>
-      <small id="category"></small><h2 id="title"></h2><button id="remove" type="button">投稿を削除</button><div id="messages"></div>
+      <small id="category"></small><h2 id="title"></h2>
+      <button id="remove" type="button">投稿を削除</button>
+      <button id="download-log" type="button" hidden>添付ログを保存</button>
+      <div id="messages"></div>
       <form id="reply"><label for="body">返信</label><textarea id="body" required maxlength="4000"></textarea><button id="send">返信を送る</button></form>
     </section>
   </div>
@@ -110,6 +113,7 @@ async function open(row) {
   for (const button of el('threads').querySelectorAll('button')) button.setAttribute('aria-current', String(button.dataset.id === row.id));
   el('category').textContent = categories[row.category];
   el('title').textContent = row.title;
+  el('download-log').hidden = !row.has_log;
   el('messages').replaceChildren(...messages.map(message => {
     const card = document.createElement('article');
     card.className = message.author;
@@ -150,6 +154,21 @@ el('refresh').onclick = async () => {
 };
 el('older').onclick = () => list(false).catch(showError);
 el('body').oninput = () => { if (selected) drafts.set(selected.id, el('body').value); };
+el('download-log').onclick = async () => {
+  const row = selected;
+  if (!row?.has_log) return;
+  el('download-log').disabled = true;
+  try {
+    const { log } = await api('/' + row.id + '/log');
+    const url = URL.createObjectURL(new Blob([log], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'SNR-Plus-' + row.id + '.log';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) { showError(error); }
+  finally { el('download-log').disabled = false; }
+};
 el('remove').onclick = async () => {
   const row = selected;
   if (!row || !window.confirm('「' + row.title + '」とすべての返信を削除しますか？')) return;

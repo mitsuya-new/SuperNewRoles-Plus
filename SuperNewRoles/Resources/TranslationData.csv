@@ -312,6 +312,7 @@ VersionUpdateReleaseNoteNotFound,リリースノートが見つかりません�
 
 # RequestInGame
 RequestInGameButtonText,SNR+へのバグ報告・要望・質問はこちらから,Send bug reports or suggestions to SNR+,向 SNR+ 提交错误报告或建议,向 SNR+ 提交錯誤報告或建議
+RequestInGameAutomaticLog,直近のログが自動で添付されます。,Recent logs are attached automatically.,最近的日志将自动附加。,最近的日誌將自動附加。
 RequestInGameDiscordText,Discordはこちら,Join our Discord,加入我们的Discord,Discord 是這裡
 RequestInGameMailBox,受信箱,Mailbox,收件箱,收件箱
 RequestInGameUpperText,お問い合わせフォーム,Contact Form,联系表单,聯絡表單

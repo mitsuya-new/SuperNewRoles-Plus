@@ -90,6 +90,8 @@ public class ReportUIMenu
         GameObject agreement = Inner.transform.Find("AgreementText").gameObject;
         TextMeshPro agreementTMP = agreement.GetComponent<TextMeshPro>();
         agreementTMP.text = ModTranslation.GetString("RequestInGameAgreement");
+        if (requestInGameType == RequestInGameType.Bug)
+            agreementTMP.text += "\n" + ModTranslation.GetString("RequestInGameAutomaticLog");
 
         PassiveButton agreementButton = agreement.AddComponent<PassiveButton>();
         agreementButton.Colliders = new Collider2D[] { agreementButton.GetComponent<Collider2D>() };

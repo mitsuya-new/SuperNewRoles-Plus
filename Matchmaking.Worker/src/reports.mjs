@@ -33,7 +33,7 @@ async function input(request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 24000) { await reader.cancel(); throw new SyntaxError(); }
+      if (size > 128000) { await reader.cancel(); throw new SyntaxError(); }
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
@@ -68,7 +68,8 @@ export async function reports(request, env, hash) {
           return json({ error: 'Invalid filter' }, 400);
         const { results } = await env.DB.prepare(`
           SELECT t.id, t.title, t.category, t.created_at,
-                 m.id AS latest_id, m.author AS latest_author, m.content AS preview, m.created_at AS latest_at
+                 m.id AS latest_id, m.author AS latest_author, m.content AS preview, m.created_at AS latest_at,
+                 t.diagnostic_log IS NOT NULL AS has_log
           FROM report_threads t JOIN report_messages m ON m.id =
             (SELECT id FROM report_messages WHERE thread_id = t.id ORDER BY id DESC LIMIT 1)
           WHERE m.id < ? AND (? = '' OR t.category = ?) AND (? = 0 OR m.author = 'player')
@@ -83,6 +84,13 @@ export async function reports(request, env, hash) {
         ${unread ? "AND EXISTS(SELECT 1 FROM report_messages WHERE thread_id = t.id AND author = 'support' AND id > t.read_reply)" : ''}
         ORDER BY unread DESC, (SELECT MAX(id) FROM report_messages WHERE thread_id = t.id) DESC LIMIT 100`;
       return json((await env.DB.prepare(query).bind(owner).all()).results);
+    }
+
+    const attachment = /^\/reports\/admin\/threads\/([a-f0-9-]{36})\/log$/.exec(pathname);
+    if (attachment && request.method === 'GET') {
+      const row = await env.DB.prepare('SELECT diagnostic_log FROM report_threads WHERE id = ?').bind(attachment[1]).first();
+      if (!row?.diagnostic_log) return json({ error: 'Not found' }, 404);
+      return json({ log: row.diagnostic_log });
     }
 
     const match = /^\/reports\/(?:admin\/threads\/)?([a-f0-9-]{36})$/.exec(pathname);
@@ -113,6 +121,10 @@ export async function reports(request, env, hash) {
     if (!match && (title.length < 3 || title.length > 120 || content.length < 10 || !categories.includes(data.category))) {
       return json({ error: 'Invalid report' }, 400);
     }
+    const log = data.diagnostic_log;
+    if (log != null && (match || data.category !== 'Bug' || typeof log !== 'string' || log.length > 16000)) {
+      return json({ error: 'Invalid diagnostic log' }, 400);
+    }
     if (!admin && !await acceptPlayerWrite(env, hash, ip, owner, request.headers.get('X-SNR-Player-Key'))) {
       return Response.json({ error: 'Please wait before sending again' }, {
         status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' }
@@ -128,7 +140,7 @@ export async function reports(request, env, hash) {
 
     const id = crypto.randomUUID();
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO report_threads(id, owner, category, title, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, owner, data.category, title, created),
+      env.DB.prepare('INSERT INTO report_threads(id, owner, category, title, created_at, diagnostic_log) VALUES (?, ?, ?, ?, ?, ?)').bind(id, owner, data.category, title, created, log || null),
       env.DB.prepare("INSERT INTO report_messages(thread_id, author, content, created_at) VALUES (?, 'player', ?, ?)").bind(id, content, created)
     ]);
     return json({ id }, 201);

@@ -170,8 +170,34 @@ public class RequestInGameManager
         if (title.Length is < 3 or > 120 || description.Length is < 10 or > 4000 ||
             !Enum.TryParse(type, out RequestInGameType category) || !Enum.IsDefined(typeof(RequestInGameType), category))
             return Reject(callback);
-        return Request("", new() { ["category"] = category.ToString(), ["title"] = title, ["content"] = description },
-            true, (ok, _) => callback(ok));
+        return SendValidatedReport(category, title, description, callback);
+    }
+
+    private static IEnumerator SendValidatedReport(RequestInGameType category, string title, string description, Action<bool> callback)
+    {
+        var body = new Dictionary<string, object> { ["category"] = category.ToString(), ["title"] = title, ["content"] = description };
+        if (category == RequestInGameType.Bug)
+        {
+            string log = SNRLogListener.Instance?.GetLogText();
+            if (!string.IsNullOrWhiteSpace(log))
+                body["diagnostic_log"] = PrepareDiagnosticLog(log);
+        }
+        yield return Request("", body, true, (ok, _) => callback(ok));
+    }
+
+    private static string PrepareDiagnosticLog(string log)
+    {
+        const int maxLength = 16000;
+        int start = Math.Max(0, log.Length - maxLength);
+        if (start > 0)
+        {
+            int newline = log.IndexOf('\n', start);
+            start = newline >= 0 ? newline + 1 : log.Length;
+        }
+        string sanitized = System.Text.RegularExpressions.Regex.Replace(log[start..],
+            @"(?im)^[^\r\n]*(?:\bbearer\s+|\b(?:token|password|secret|api[_ -]?key)\s*[:=])[^\r\n]*",
+            "[redacted]");
+        return sanitized.Length <= maxLength ? sanitized : sanitized[^maxLength..];
     }
 
     private static IEnumerator Reject(Action<bool> callback)
