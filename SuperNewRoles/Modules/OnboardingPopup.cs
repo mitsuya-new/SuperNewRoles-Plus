@@ -59,7 +59,12 @@ public static class OnboardingPopup
     private const float PlayFootY = -2.15f;
 
     // バグ報告ページ。スクショ枠 → キャプション（縦並び）。
-    private const float BugReportCaptionLocalY = 0.5f;
+    private const float BugReportImageLocalY = 1.65f;
+    private const float BugReportImageSpacingX = 4.7f;
+    private const float BugReportImageDisplayScale = 0.41f;
+    private const float BugReportImageWidth = 4.0f;
+    private const float BugReportImageHeight = 2.4f;
+    private const float BugReportCaptionLocalY = -0.45f;
     private const float BugReportFooterLocalY = -2f;
 
     // Among Us のメニュー UI は z が小さいほど手前に描画されるため、_popup より負方向へ出す。
@@ -116,7 +121,9 @@ public static class OnboardingPopup
     private static TextMeshPro _playColumnLeftTmp;
     private static TextMeshPro _playFootTmp;
     private static TextMeshPro _bugReportFooterTmp;
-    private static TextMeshPro _bugReportCaptionTmp;
+    private static TextMeshPro[] _bugReportCaptionTmps = Array.Empty<TextMeshPro>();
+    private static GameObject[] _bugReportImageObjects = Array.Empty<GameObject>();
+    private static SpriteRenderer[] _bugReportImageRenderers = Array.Empty<SpriteRenderer>();
     private static TextMeshPro[] _flexColumnTmps = Array.Empty<TextMeshPro>();
 
     // AnalyticsButton は実ボタンとして使わず、Next/Back ボタンのテンプレートとしてだけ使う。
@@ -378,7 +385,7 @@ public static class OnboardingPopup
         if (_currentStep == PlayStepIndex)
             ApplyPlaySingleColumnLayout();
         else if (_currentStep == BugReportStepIndex)
-            ApplyBugReportTextLayout();
+            ApplyBugReportScreenshotLayout();
         else if (step.ColumnLayout != OnboardingColumnLayout.None)
             ApplyFlexibleColumnLayout(step);
 
@@ -415,7 +422,24 @@ public static class OnboardingPopup
         _playColumnLeftTmp = CreateBodyTextSibling("OnboardingPlayColumnLeft");
         _playFootTmp = CreateBodyTextSibling("OnboardingPlayFoot");
         _bugReportFooterTmp = CreateBodyTextSibling("OnboardingBugReportFooter");
-        _bugReportCaptionTmp = CreateBodyTextSibling("OnboardingBugCaption1");
+        _bugReportCaptionTmps = new TextMeshPro[3];
+        for (int i = 0; i < 3; i++)
+            _bugReportCaptionTmps[i] = CreateBodyTextSibling($"OnboardingBugCaption{i + 1}");
+
+        _bugReportImageObjects = new GameObject[3];
+        _bugReportImageRenderers = new SpriteRenderer[3];
+        float imgZ = GetPopupForegroundZ(0.04f);
+        for (int i = 0; i < 3; i++)
+        {
+            var go = new GameObject($"OnboardingBugReportImage{i + 1}");
+            go.transform.SetParent(_popup.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0f, imgZ);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.enabled = false;
+            _bugReportImageObjects[i] = go;
+            _bugReportImageRenderers[i] = sr;
+            go.SetActive(false);
+        }
 
         _flexColumnTmps = new TextMeshPro[4];
         for (int i = 0; i < 4; i++)
@@ -427,7 +451,16 @@ public static class OnboardingPopup
         if (_playColumnLeftTmp != null) _playColumnLeftTmp.gameObject.SetActive(false);
         if (_playFootTmp != null) _playFootTmp.gameObject.SetActive(false);
         if (_bugReportFooterTmp != null) _bugReportFooterTmp.gameObject.SetActive(false);
-        if (_bugReportCaptionTmp != null) _bugReportCaptionTmp.gameObject.SetActive(false);
+        if (_bugReportCaptionTmps != null)
+        {
+            foreach (var c in _bugReportCaptionTmps)
+                if (c != null) c.gameObject.SetActive(false);
+        }
+        if (_bugReportImageObjects != null)
+        {
+            foreach (var go in _bugReportImageObjects)
+                if (go != null) go.SetActive(false);
+        }
         if (_flexColumnTmps != null)
         {
             foreach (var t in _flexColumnTmps)
@@ -536,23 +569,44 @@ public static class OnboardingPopup
         }
     }
 
-    private static void ApplyBugReportTextLayout()
+    private static void ApplyBugReportScreenshotLayout()
     {
-        if (_bugReportFooterTmp == null || _bugReportCaptionTmp == null) return;
+        if (_bugReportFooterTmp == null || _bugReportCaptionTmps == null || _bugReportImageObjects == null) return;
+
+        _bugReportFooterTmp.text = ModTranslation.GetString("OnboardingBugReportBodyFooter");
+        _bugReportCaptionTmps[0].text = ModTranslation.GetString("OnboardingBugReportStep1Caption");
+        _bugReportCaptionTmps[1].text = ModTranslation.GetString("OnboardingBugReportStep2Caption");
+        _bugReportCaptionTmps[2].text = ModTranslation.GetString("OnboardingBugReportStep3Caption");
 
         float zText = _bodyBaseLocalPosition.z;
-        var captionPos = new Vector3(0f, BugReportCaptionLocalY, zText);
-        _bugReportCaptionTmp.text = ModTranslation.GetString("OnboardingBugReportStep1Caption");
-        _bugReportCaptionTmp.transform.localPosition = captionPos;
-        _bugReportCaptionTmp.fontSize = _bodyBaseFontSize * 0.5f;
-        _bugReportCaptionTmp.alignment = TextAlignmentOptions.Center;
-        _bugReportCaptionTmp.enableWordWrapping = true;
-        _bugReportCaptionTmp.rectTransform.sizeDelta = new Vector2(11f, 2.4f);
-        _bugReportCaptionTmp.gameObject.SetActive(true);
-        RegisterAnimatedContent(_bugReportCaptionTmp.transform, captionPos);
+        float imgZ = GetPopupForegroundZ(0.04f);
+
+        for (int i = 0; i < 3; i++)
+        {
+            float xPos = (i - 1) * BugReportImageSpacingX;
+            var sprite = AssetManager.GetAsset<Sprite>($"OnboardingBugReportStep{i + 1}", AssetManager.AssetBundleType.Sprite);
+            var imgGo = _bugReportImageObjects[i];
+            var sr = _bugReportImageRenderers[i];
+            imgGo.SetActive(true);
+            imgGo.transform.localPosition = new Vector3(xPos, BugReportImageLocalY, imgZ);
+            imgGo.transform.localScale = Vector3.one * BugReportImageDisplayScale;
+            sr.sprite = sprite;
+            sr.enabled = sprite != null;
+            sr.color = Color.white;
+            RegisterAnimatedContent(imgGo.transform, imgGo.transform.localPosition);
+
+            var cap = _bugReportCaptionTmps[i];
+            var capPos = new Vector3(xPos, BugReportCaptionLocalY, zText);
+            cap.transform.localPosition = capPos;
+            cap.fontSize = _bodyBaseFontSize * 0.5f;
+            cap.alignment = TextAlignmentOptions.Top;
+            cap.enableWordWrapping = true;
+            cap.rectTransform.sizeDelta = new Vector2(BugReportImageWidth + 0.4f, 1.7f);
+            cap.gameObject.SetActive(true);
+            RegisterAnimatedContent(cap.transform, capPos);
+        }
 
         var footerPos = new Vector3(0f, BugReportFooterLocalY, zText);
-        _bugReportFooterTmp.text = ModTranslation.GetString("OnboardingBugReportBodyFooter");
         _bugReportFooterTmp.transform.localPosition = footerPos;
         _bugReportFooterTmp.fontSize = _bodyBaseFontSize * 0.5f;
         _bugReportFooterTmp.alignment = TextAlignmentOptions.Center;
