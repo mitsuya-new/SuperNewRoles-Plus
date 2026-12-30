@@ -86,10 +86,25 @@ public class SelectButtonsMenu
         GameObject top = GameObject.Instantiate(AssetManager.GetAsset<GameObject>("BugReport_Top"), background.transform);
         top.transform.localPosition = new(0f, -0.7f, -10f);
         top.transform.localScale = Vector3.one * 1f;
+        ReplaceLogo(top);
         UpdateTranslations(top);
         UpdateButtons(top);
         ModManager.Instance.StartCoroutine(RequestInGameManager.hasNotifications(hasNotifications => setHasNotification(hasNotifications, top)).WrapToIl2Cpp());
         SetReturnButtonNonActive(background);
+    }
+
+    private static void ReplaceLogo(GameObject top)
+    {
+        var renderer = top.GetComponentsInChildren<SpriteRenderer>(true)
+            .FirstOrDefault(item => item.gameObject.name == "banner");
+        var logo = ModLogo.GetSprite();
+        if (renderer == null || renderer.sprite == null || logo == null) return;
+
+        Vector3 originalSize = renderer.sprite.bounds.size;
+        Vector3 logoSize = logo.bounds.size;
+        float scale = Mathf.Min(originalSize.x / logoSize.x, originalSize.y / logoSize.y);
+        renderer.sprite = logo;
+        renderer.transform.localScale *= scale;
     }
 
     private static void setHasNotification(bool hasNotifications, GameObject top)
