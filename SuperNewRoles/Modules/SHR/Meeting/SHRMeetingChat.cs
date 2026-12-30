@@ -55,7 +55,7 @@ public static class SHRMeetingChat
         hide();
     }
 
-    private static void WriteName(MessageWriter writer, PlayerControl subject, string name)
+    internal static void WriteName(MessageWriter writer, PlayerControl subject, string name)
     {
         writer.StartMessage((byte)GameDataTypes.RpcFlag);
         writer.WritePacked(subject.NetId);

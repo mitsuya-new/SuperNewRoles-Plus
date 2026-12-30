@@ -1067,6 +1067,8 @@ ModifierHauntedWolfIntro1,そして、あなたは憑りつかれている,And n
 
 # wins
 WinText,勝利,win,胜利,勝利
+SHRVictoryName,{0}勝利,{0} Victory,{0}胜利,{0}勝利
+SHRJackalVictoryTeam,ジャッカル陣営,Jackal Team,豺狼阵营,豺狼陣營
 SingleNeutralWinText,勝利,wins!,胜利,勝利
 ImpostorWin,インポスター,Impostors,伪装者,偽裝者
 CrewmateWin,クルーメイト,Crewmates,船员,船員

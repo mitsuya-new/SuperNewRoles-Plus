@@ -226,8 +226,30 @@ public class EndGameManagerSetUpPatch
         }).WrapToIl2Cpp());
 
         if (AmongUsClient.Instance.AmHost)
-            new LateTask(() => GameManager.Instance.RpcEndGame(NetworkEndReason(newCond.reason,
-                SuperNewRoles.Mode.ModeManager.IsMode(ModeId.SuperHostRoles)), false), 0.3f, "EndGameSceneRpcEndGame");
+            new LateTask(() =>
+            {
+                if (GameManager.Instance == null || AmongUsClient.Instance?.AmHost != true || endGameCondition != newCond)
+                    return;
+                bool shr = SuperNewRoles.Mode.ModeManager.IsMode(ModeId.SuperHostRoles);
+                GameOverReason networkReason = NetworkEndReason(newCond.reason, shr);
+                if (shr)
+                {
+                    try { networkReason = SuperNewRoles.Mode.SHRVictoryDisplay.Prepare(newCond); }
+                    catch (Exception ex) { Logger.Warning($"SHR victory display failed: {ex.Message}"); }
+                }
+                if (SuperNewRoles.Mode.SHRVictoryDisplay.Active)
+                {
+                    var manager = GameManager.Instance;
+                    new LateTask(() =>
+                    {
+                        if (manager != null && manager == GameManager.Instance && endGameCondition == newCond
+                            && AmongUsClient.Instance?.AmHost == true)
+                            manager.RpcEndGame(networkReason, false);
+                    }, 0.2f, "SHRVictoryDisplayEndGame");
+                }
+                else
+                    GameManager.Instance.RpcEndGame(networkReason, false);
+            }, 0.3f, "EndGameSceneRpcEndGame");
     }
 
     // Imageのアルファ値を変更するコルーチン

@@ -81,7 +81,7 @@ public static class SHRRoleNameDisplay
             if (Sent.Count > 0) Restore();
             return;
         }
-        if (SHRAntiBlackout.Active || Time.unscaledTime < nextUpdate) return;
+        if (SHRVictoryDisplay.Active || SHRAntiBlackout.Active || Time.unscaledTime < nextUpdate) return;
         nextUpdate = Time.unscaledTime + 0.5f;
         bool hideAndSeek = SuperNewRoles.Patches.HideAndSeekNames.Active;
         if (!hideAndSeek) SHRMadKillerSupport.Update();
@@ -188,7 +188,11 @@ public static class SHRRoleNameDisplay
     [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
     public static class GameEndPatch
     {
-        public static void Prefix() => Restore();
+        public static void Prefix()
+        {
+            if (!SHRVictoryDisplay.Active) Restore();
+            else Sent.Clear();
+        }
     }
 
     [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Start))]
@@ -196,6 +200,7 @@ public static class SHRRoleNameDisplay
     {
         public static void Prefix()
         {
+            SHRVictoryDisplay.RestoreLobbyNames();
             Restore();
             meetingPending = false;
         }

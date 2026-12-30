@@ -1,3 +1,5 @@
+using AmongUs.GameOptions;
+using SuperNewRoles.Mode;
 using SuperNewRoles.Modules;
 using SuperNewRoles.Patches;
 using Xunit;
@@ -33,4 +35,32 @@ public class SHREndCriteriaTests
     [InlineData(GameOverReason.ImpostorsBySabotage)]
     public void StandardEndReasonsRemainUnchanged(GameOverReason reason)
         => Assert.Equal(reason, EndGameManagerSetUpPatch.NetworkEndReason(reason, true));
+
+    [Theory]
+    [InlineData(true, false, RoleTypes.Impostor)]
+    [InlineData(true, true, RoleTypes.ImpostorGhost)]
+    [InlineData(false, false, RoleTypes.Crewmate)]
+    [InlineData(false, true, RoleTypes.CrewmateGhost)]
+    public void VanillaWinnerDisplayUsesFinalWinnersAndPreservesDeath(bool winner, bool dead, RoleTypes expected)
+        => Assert.Equal(expected, SHRVictoryDisplay.PresentationRole(winner, dead));
+
+    [Theory]
+    [InlineData(GameOverReason.CrewmatesByTask, GameOverReason.CrewmatesByTask)]
+    [InlineData(GameOverReason.CrewmatesByVote, GameOverReason.CrewmatesByVote)]
+    [InlineData((GameOverReason)CustomGameOverReason.SaunerWin, GameOverReason.ImpostorsByKill)]
+    [InlineData(GameOverReason.ImpostorsByVote, GameOverReason.ImpostorsByVote)]
+    public void VanillaWinnerDisplayUsesAnEndReasonForTheWinningTeam(GameOverReason reason, GameOverReason expected)
+        => Assert.Equal(expected, SHRVictoryDisplay.PresentationReason(reason));
+
+    [Theory]
+    [InlineData(true, false, RoleTypes.Crewmate)]
+    [InlineData(true, true, RoleTypes.CrewmateGhost)]
+    [InlineData(false, false, RoleTypes.Impostor)]
+    [InlineData(false, true, RoleTypes.ImpostorGhost)]
+    public void CrewVictoryPresentsNonWinnersAsImpostors(bool winner, bool dead, RoleTypes expected)
+        => Assert.Equal(expected, SHRVictoryDisplay.PresentationRole(winner, dead, crewVictory: true));
+
+    [Fact]
+    public void HiddenNameValuesRemainUnique()
+        => Assert.NotEqual(SHRVictoryDisplay.HiddenName(1), SHRVictoryDisplay.HiddenName(2));
 }

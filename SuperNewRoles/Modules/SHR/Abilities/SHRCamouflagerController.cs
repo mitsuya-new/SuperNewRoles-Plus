@@ -275,7 +275,7 @@ public sealed class SHRCamouflagerController
     internal static string OriginalPet(PlayerControl player) => IsActive && player == template && original != null
         ? originalPet : SHRPets.CurrentPet(player);
 
-    private static void StopAll()
+    internal static void StopAll()
     {
         foreach (var controller in Active.ToArray()) controller.Stop();
     }
