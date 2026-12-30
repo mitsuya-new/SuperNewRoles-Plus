@@ -20,7 +20,7 @@ public class SNROfficialProtocolTests
     [Fact]
     public void CurrentAlphaBuildUsesTheOfficial3308Protocol()
     {
-        Assert.Equal("3.3.1.8α", VersionInfo.VersionString);
+        Assert.Equal("3.3.2.8α", VersionInfo.VersionString);
         Assert.Equal("3.3.0.8", VersionInfo.CompatibilityVersion);
         Assert.True(SNRVersionCompatibility.AreCompatible(VersionInfo.CompatibilityVersion, Profile.Version));
     }
