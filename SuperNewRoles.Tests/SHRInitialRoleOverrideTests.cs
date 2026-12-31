@@ -1,4 +1,5 @@
 using System.Linq;
+using InnerNet;
 using SuperNewRoles.Mode;
 using Xunit;
 
@@ -6,6 +7,13 @@ namespace SuperNewRoles.Tests;
 
 public class SHRInitialRoleOverrideTests
 {
+    [Theory]
+    [InlineData(InnerNetClient.GameStates.Joined, true)]
+    [InlineData(InnerNetClient.GameStates.Started, true)]
+    [InlineData(InnerNetClient.GameStates.NotJoined, false)]
+    public void InitialSyncSurvivesTheTransitionIntoStarted(InnerNetClient.GameStates state, bool expected)
+        => Assert.Equal(expected, SHRRoleAssignment.CanKeepPendingIntro(state));
+
     [Theory]
     [InlineData(true, false, false, true)]
     [InlineData(false, true, true, true)]

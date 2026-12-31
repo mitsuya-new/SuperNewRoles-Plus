@@ -207,6 +207,9 @@ public static class SHRRoleAssignment
     internal static bool StartIntroBeforeTasks(bool shared, bool ready, bool inScene, bool sameCharacter)
         => !shared && ready && inScene && sameCharacter;
 
+    internal static bool CanKeepPendingIntro(InnerNetClient.GameStates state)
+        => state is InnerNetClient.GameStates.Joined or InnerNetClient.GameStates.Started;
+
     internal static IEnumerable<byte> IntroPreparationSubjects(IEnumerable<byte> players, byte host)
         => players.Where(id => id != host);
 
@@ -322,13 +325,14 @@ public static class SHRRoleAssignment
         {
             if (PendingIntros.Count == 0 || Capturing) return;
             if (__instance != AmongUsClient.Instance) return;
-            if (!__instance.AmHost || __instance.GameState != InnerNetClient.GameStates.Started
+            if (!__instance.AmHost || !CanKeepPendingIntro(__instance.GameState)
                 || __instance.IsGameOver || !ModeManager.IsMode(ModeId.SuperHostRoles))
             {
                 PendingIntros.Clear();
                 InitializingViewers.Clear();
                 return;
             }
+            if (__instance.GameState != InnerNetClient.GameStates.Started) return;
             foreach (var pair in PendingIntros.ToArray())
             {
                 var request = pair.Value;
@@ -428,6 +432,9 @@ public static class SHRRoleAssignment
         int id = client.GetClientIdFromCharacter(viewer);
         if (id < 0) return;
         MessageWriter packet = null;
+        int packetCount = 0;
+        int totalBytes = 0;
+        int maxPacketBytes = 0;
         try
         {
             foreach (var message in messages)
@@ -445,13 +452,21 @@ public static class SHRRoleAssignment
             }
             Flush();
         }
-        finally { packet?.Recycle(); }
+        finally
+        {
+            packet?.Recycle();
+            Logger.Info($"Initial state sync map={GameOptionsManager.Instance?.CurrentGameOptions?.MapId} viewer={viewer.PlayerId} packets={packetCount} bytes={totalBytes} maxPacketBytes={maxPacketBytes}", "SHR.Assign");
+        }
 
         void Flush()
         {
             if (packet == null) return;
             packet.EndMessage();
+            int size = packet.Length;
             client.SendOrDisconnect(packet);
+            packetCount++;
+            totalBytes += size;
+            maxPacketBytes = Math.Max(maxPacketBytes, size);
             packet.Recycle();
             packet = null;
         }
