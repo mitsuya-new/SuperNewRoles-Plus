@@ -148,6 +148,8 @@ public class ClergyAbility : CustomButtonBase, IButtonEffect
     internal float SHRMultiplier(ExPlayerControl player)
         => CheckPlayer(player) ? Mode.SHRClergyVision.VisionMultiplier(transitionTimer / TRANSITION_DURATION, Data.VisionMultiplier) : 1f;
 
+    internal bool ShowsSHRNotice(ExPlayerControl player) => active && CheckPlayer(player);
+
     private void OnMeetingStart(MeetingStartEventData data)
     {
         active = false;

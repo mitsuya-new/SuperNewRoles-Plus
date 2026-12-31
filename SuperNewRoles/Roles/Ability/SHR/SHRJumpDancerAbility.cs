@@ -89,6 +89,7 @@ public sealed class SHRJumpDancerAbility : AbilityBase
         foreach (var target in natives)
             nativeJumps[target.PlayerId] = new Jump(target, target.transform.position, Time.unscaledTime, target.IsDead());
         JumpDancerAbility.RpcSetSHRJump(Core, players.Select(target => target.Player).ToArray(), natives.Select(target => target.PlayerId).ToArray());
+        if (natives.Length > 0) SHRRoleNameDisplay.Refresh();
         foreach (var target in natives) SHRPlayerOptions.Send(target.Player);
         Reset(false);
         return true;

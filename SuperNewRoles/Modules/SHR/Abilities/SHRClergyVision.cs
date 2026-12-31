@@ -23,6 +23,11 @@ public static class SHRClergyVision
         => ExPlayerControl.ExPlayerControls.SelectMany(owner => owner.GetAbilities<ClergyAbility>())
             .Aggregate(1f, (value, ability) => value * ability.SHRMultiplier(player));
 
+    internal static bool ShowsNotice(ExPlayerControl player)
+        => player.IsAlive() && ExPlayerControl.ExPlayerControls
+            .SelectMany(owner => owner.GetAbilities<ClergyAbility>())
+            .Any(ability => ability.ShowsSHRNotice(player));
+
     private static void Update()
     {
         var client = AmongUsClient.Instance;

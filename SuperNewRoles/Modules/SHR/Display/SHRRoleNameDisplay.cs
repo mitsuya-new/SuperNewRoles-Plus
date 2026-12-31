@@ -144,6 +144,16 @@ public static class SHRRoleNameDisplay
             display += SHRVultureReportNotice.Text(player.PlayerId);
             if (IsUnmodded(player) && !string.IsNullOrEmpty(SHRTeleporterNotice.Text))
                 display += "\n" + SHRTeleporterNotice.Text;
+            if (IsUnmodded(player) && !masked && !IsInMeeting && ExileController.Instance == null
+                && SHRClergyVision.ShowsNotice(exPlayer))
+                display += "\n" + ModTranslation.GetString("ClergyEffectMessage");
+            if (IsUnmodded(player) && !IsInMeeting && ExileController.Instance == null)
+            {
+                string waveNotice = SHRWaveCannonController.Notice;
+                if (!string.IsNullOrEmpty(waveNotice)) display += "\n" + waveNotice;
+                if (SHRJumpDancerAbility.IsJumping(player))
+                    display += "\n" + ModTranslation.GetString("SHR.JumpDancer.Dancing");
+            }
             display = hideAndSeek && IsUnmodded(player)
                 ? roleInfo + SHRHideAndSeekCooldownDisplay.GetText(exPlayer)
                 : FormatForViewer(player, display);

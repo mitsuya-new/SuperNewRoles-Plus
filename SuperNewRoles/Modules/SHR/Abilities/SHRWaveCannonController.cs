@@ -73,6 +73,17 @@ public sealed class SHRWaveCannonController
 
     public static bool IsDisplaying(byte id) => Displays.ContainsKey(id);
 
+    internal static string Notice
+    {
+        get
+        {
+            if (Displays.Values.Any(state => state.Phase == 2))
+                return ModTranslation.GetString("SHR.WaveCannon.Fired");
+            return Displays.Values.Any(state => state.Phase == 1)
+                ? ModTranslation.GetString("SHR.WaveCannon.Charging") : "";
+        }
+    }
+
     public static bool IsProtected(ExPlayerControl target)
     {
         if (target == null || !ModeManager.IsMode(ModeId.SuperHostRoles)) return false;
@@ -284,6 +295,7 @@ public sealed class SHRWaveCannonController
                     source.GetAbility<WaveCannonAbility>()?.WaveCannonObject is WaveCannonObjectBullet);
             source.Player.RpcSetNamePrivate(name, viewer);
         }
+        SHRRoleNameDisplay.Refresh();
     }
 
     private static void RestoreDisplay(byte id)

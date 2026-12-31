@@ -19,6 +19,7 @@ public sealed class SHRBatchRoleAbility : AbilityBase
     private float effectUntil;
     private float nextInformation;
     private Vector2? storedPosition;
+    private float positionNoticeUntil;
     private string information = "";
     private float informationUntil;
     private bool shaped;
@@ -172,7 +173,11 @@ public sealed class SHRBatchRoleAbility : AbilityBase
                     if (!SHRVanillaRpcRouter.Teleport(Player, storedPosition.Value)) break;
                     storedPosition = null;
                 }
-                else storedPosition = Player.transform.position;
+                else
+                {
+                    storedPosition = Player.transform.position;
+                    positionNoticeUntil = Time.unscaledTime + 2f;
+                }
                 used = true;
                 break;
             case RoleId.Teleporter:
@@ -275,6 +280,8 @@ public sealed class SHRBatchRoleAbility : AbilityBase
     internal string Status => Player.Role switch
     {
         RoleId.ShiftActor => information.Length == 0 ? "" : "\n" + information,
+        RoleId.EvilMoving when storedPosition.HasValue && MeetingHud.Instance == null && Time.unscaledTime < positionNoticeUntil
+            => "\n" + ModTranslation.GetString("MovingPositionSetText"),
         RoleId.EvilMoving => storedPosition.HasValue ? " [位置登録済み]" : " [位置未登録]",
         RoleId.Teleporter when effectUntil > Time.unscaledTime => $" [転送まで:{Mathf.CeilToInt(effectUntil - Time.unscaledTime)}]",
         _ => information.Length == 0 ? "" : "\n" + information,

@@ -39,6 +39,7 @@ public sealed class SHRCrewActionAbility : AbilityBase
 {
     private readonly SHRCrewActionTimer timer = new();
     private Vector2? storedPosition;
+    private float positionNoticeUntil;
     private bool initialized;
     private bool ventQueued;
     private float ventReadyAt;
@@ -145,12 +146,18 @@ public sealed class SHRCrewActionAbility : AbilityBase
         }
         else if (Player.Role == RoleId.NiceTeleporter)
         {
+            if (NiceTeleporter.NiceTeleporterWaitingTime > 0f)
+                Player.GetAbility<TeleporterAbility>()?.RpcShowTeleportWaitingEffect(Player, NiceTeleporter.NiceTeleporterWaitingTime);
             timer.Queue(Time.unscaledTime, NiceTeleporter.NiceTeleporterWaitingTime);
             CompleteTeleport();
         }
         else if (Player.Role == RoleId.Moving)
         {
-            if (!storedPosition.HasValue) storedPosition = Player.transform.position;
+            if (!storedPosition.HasValue)
+            {
+                storedPosition = Player.transform.position;
+                positionNoticeUntil = Time.unscaledTime + 2f;
+            }
             else
             {
                 if (!SHRVanillaRpcRouter.Teleport(Player, storedPosition.Value)) return;
@@ -212,6 +219,8 @@ public sealed class SHRCrewActionAbility : AbilityBase
     public override void DetachToAlls() { generation++; ventQueued = false; }
     internal string Status => Player.Role switch
     {
+        RoleId.Moving when storedPosition.HasValue && MeetingHud.Instance == null && Time.unscaledTime < positionNoticeUntil
+            => "\n" + ModTranslation.GetString("MovingPositionSetText"),
         RoleId.Moving when storedPosition.HasValue => " [" + ModTranslation.GetString("MovingPositionSetText") + "]",
         RoleId.BlackSanta when Remaining > 0f => $" ({Mathf.CeilToInt(Remaining)}s)",
         RoleId.Worshiper when Remaining > 0f => $" ({Mathf.CeilToInt(Remaining)}s)",

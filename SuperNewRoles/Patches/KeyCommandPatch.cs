@@ -26,6 +26,9 @@ class ControllerManagerUpdatePatch
 
     public static void Postfix()
     {
+#if DEBUG
+        DebugRoleMenu.Update();
+#endif
         //解像度変更
         if (Input.GetKeyDown(KeyCode.F9))
         {
