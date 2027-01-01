@@ -139,7 +139,7 @@ public static class EndGamer
             }
         }
 
-        if (winType != WinType.NoWinner)
+        if (winType != WinType.NoWinner && reason != (GameOverReason)CustomGameOverReason.QuarreledWin)
         {
             if (winType is not (WinType.SingleNeutral or WinType.SpecialImpostor) &&
                 reason != (GameOverReason)CustomGameOverReason.LoversWin)

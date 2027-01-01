@@ -130,6 +130,14 @@ public static class CheckGameEndPatch
             return false; // ModeManagerが勝利処理を行うため、ここで終了
         }
 
+        if (!isHnS && AmongUsClient.Instance.AmHost && Quarreled.WinningPair() is { Length: 2 } quarreled)
+        {
+            if (MeetingHud.Instance != null || ExileController.Instance != null) return false;
+            ShipStatus.Instance.enabled = false;
+            EndGamer.EndGame((GameOverReason)CustomGameOverReason.QuarreledWin, WinType.SingleNeutral,
+                quarreled.ToHashSet(), Quarreled.Instance.RoleColor, "Quarreled");
+            return false;
+        }
         var victoryType = DetermineVictoryType(gameState, isHnS);
         if (victoryType == VictoryType.None)
             SuperNewRoles.Events.PostMeetingSpawnTracker.ConfirmMeetingContinued();

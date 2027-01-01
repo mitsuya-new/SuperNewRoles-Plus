@@ -1613,6 +1613,11 @@ LoversMaxCoupleCount,最大カップル数,Max Couple Count,最大对数,最大�
 LoversSpawnChance,排出確率,Spawn Chance,生成几率,生成機率
 LoversDieWithPartner,2人同時に死ぬ,Die with Partner,同生共死,同生共死
 LoversAvoidQuarreled,クラードと重複しない,Avoid Quarreled,避免争执,避免爭執
+Quarreled,クラード,Quarreled,福音天使,冤家兄弟
+Quarreled.Description,2人1組のモディファイアです。\n相方と自分に○が付き、2人とも死亡するとクラードだけが勝利します。\n自殺や切断で死亡した場合は勝利できません。,A modifier assigned in pairs.\nYou and your partner have a circle mark. Your pair wins if both of you die.\nSuicide and disconnection do not qualify.,两人一组的附加身份。\n自己和搭档带有圆圈标记。两人都死亡时独自获胜。\n自杀或断线无法获胜。,兩人一組的附加身分。\n自己和搭檔帶有圓圈標記。兩人都死亡時獨自獲勝。\n自殺或中斷連線無法獲勝。
+QuarreledIntro1,来世で仲直りしよう,Let's make up in the next life.,下辈子再和好吧。,下輩子再和好吧。
+QuarreledTeamCount,組数,Number of pairs,组合数,組合數
+QuarreledOnlyCrewmate,クルーメイト陣営のみ,Crewmate team only,仅限船员阵营,僅限船員陣營
 LoversWinType,勝利条件,Win Type,胜利类型,勝利類型
 LoversWinType.Normal,通常,Normal,一般,一般
 LoversWinType.Shared,共勝利,Shared,共享,共享

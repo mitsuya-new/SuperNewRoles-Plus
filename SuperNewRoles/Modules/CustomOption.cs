@@ -1127,6 +1127,7 @@ public static class RoleOptionManager
         {
             foreach (var modifierRoleOption in ModifierRoleOptions)
             {
+                if ((ushort)modifierRoleOption.ModifierRoleId > byte.MaxValue) continue;
                 _modifierRoleOptionsByByte[(byte)modifierRoleOption.ModifierRoleId] = modifierRoleOption;
             }
         }
@@ -1295,6 +1296,7 @@ public static class RoleOptionManager
     {
         foreach (var modifierRoleOption in ModifierRoleOptions)
         {
+            if ((ushort)modifierRoleOption.ModifierRoleId > byte.MaxValue) continue;
             if (options.TryGetValue((byte)modifierRoleOption.ModifierRoleId, out var values))
             {
                 modifierRoleOption.UpdateValues(values.Item1, values.Item2, values.Item3, values.Item4, values.Item5, values.Item6, values.Item7, values.Item8);
@@ -1398,7 +1400,7 @@ public static class RoleOptionManager
             o => (byte)o.RoleId,
             o => (o.NumberOfCrews, o.Percentage));
         _RpcSyncRoleOptionsAll(roleOptions);
-        var modifierRoleOptions = ModifierRoleOptions.ToDictionary(
+        var modifierRoleOptions = ModifierRoleOptions.Where(o => (ushort)o.ModifierRoleId <= byte.MaxValue).ToDictionary(
             o => (byte)o.ModifierRoleId,
             o => (o.NumberOfCrews, o.Percentage, o.MaxImpostors, o.ImpostorChance, o.MaxNeutrals, o.NeutralChance, o.MaxCrewmates, o.CrewmateChance));
         _RpcSyncModifierRoleOptionsAll(modifierRoleOptions);

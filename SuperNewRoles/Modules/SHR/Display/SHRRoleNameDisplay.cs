@@ -114,6 +114,7 @@ public static class SHRRoleNameDisplay
             string original = SHRCamouflagerController.OriginalName(player);
             bool masked = SHRCamouflagerController.IsMasked(player) && !meetingPending && MeetingHud.Instance == null;
             string selfName = masked ? "" : original;
+            if (!masked && IsUnmodded(player)) selfName += Quarreled.MarkFor(exPlayer, exPlayer);
             if (!masked && IsUnmodded(player) && exPlayer.GetAbility<LoversAbility>() is { couple: not null } lovers)
                 selfName += ModHelpers.Cs(exPlayer.IsDead() ? lovers.HeartColor : Lovers.Instance.RoleColor, "♥");
             string display = IsUnmodded(player)

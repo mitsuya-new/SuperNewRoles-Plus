@@ -52,6 +52,7 @@ public static class SHRDatahackerInformation
         if (observer.GetAbility<SafecrackerAbility>()?.CanCheckImpostor() == true && target.IsImpostor())
             return ModHelpers.Cs(Palette.ImpostorRed, name);
         string relationship = observer.GetAbility<LoversAbility>()?.IsCoupleWith(target) == true ? ModHelpers.Cs(Lovers.Instance.RoleColor, "♥") : "";
+        relationship += Quarreled.MarkFor(observer, target);
         if (observer.GetAbility<BulletAbility>()?.SHRParent == target)
             relationship += ModHelpers.Cs(Bullet.Instance.RoleColor, "☆")
                 + (WaveCannonJackal.WaveCannonJackalBulletCanSeeParent ? ModHelpers.Cs(UnityEngine.Color.yellow, "★") : "");

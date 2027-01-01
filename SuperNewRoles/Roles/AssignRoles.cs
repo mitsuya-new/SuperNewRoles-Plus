@@ -224,6 +224,7 @@ public static partial class AssignRoles
 
             // Loversの選出
             AssignLovers();
+            Quarreled.AssignPairs();
 
             // 役職割り当てサマリー
             var roleSummary = string.Join(", ", ExPlayerControl.ExPlayerControls
@@ -600,6 +601,7 @@ public static partial class AssignRoles
         foreach (var modifierBase in allModifiers)
         {
             var modifierRoleId = modifierBase.ModifierRole;
+            if (modifierRoleId == ModifierRoleId.Quarreled) continue;
             if (!SHRRoleTypes.IsModifierAvailable(modifierRoleId)) continue;
             Logger.Info($"AssignModifiers: Modifier処理開始 - ModifierRole = {modifierRoleId}");
 

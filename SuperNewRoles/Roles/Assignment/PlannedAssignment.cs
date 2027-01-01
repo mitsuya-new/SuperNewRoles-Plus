@@ -157,6 +157,7 @@ public static partial class AssignRoles
         LoversIndex = 0;
         foreach (var (first, second) in plan.Couples)
             RpcCustomSetLovers(recipients[first], recipients[second], LoversIndex, false);
+        Quarreled.AssignPairs();
         Logger.Info($"新配役完了 {timer.ElapsedMilliseconds}ms: " +
             string.Join(", ", recipients.Select((p, i) => $"{p.PlayerId}={plan.Slots[i].Role}+{((ExPlayerControl)p).ModifierRole}")));
     }
@@ -229,7 +230,7 @@ public static partial class AssignRoles
         foreach (var modifier in CustomRoleManager.AllModifiers)
         {
             var id = modifier.ModifierRole;
-            if (modifier.HiddenOption || id == ModifierRoleId.Lovers ||
+            if (modifier.HiddenOption || id is ModifierRoleId.Lovers or ModifierRoleId.Quarreled ||
                 !RoleOptionManager.TryGetModifierRoleOption(id, out var option)) continue;
 
             void Add(int count, int chance, Team? team = null)
